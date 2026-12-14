@@ -34,20 +34,27 @@ def _serialize(value):
     return json.dumps(value, ensure_ascii=False)
 
 
-def canonicalize_evidence(snapshot_json: str | bytes) -> bytes:
-    """Apply fhir-jcs-v1: emit fractions and exponents verbatim, otherwise use RFC 8785."""
+def _parse_json(snapshot_json):
     if not isinstance(snapshot_json, (str, bytes)):
         raise TypeError("Expected original Snapshot JSON text or bytes")
     if isinstance(snapshot_json, bytes):
         snapshot_json = snapshot_json.decode("utf-8")
-    parsed = json.loads(
+    return json.loads(
         snapshot_json,
         parse_int=_Number,
         parse_float=_Number,
         parse_constant=_reject_constant,
         object_pairs_hook=_unique_object,
     )
-    return _serialize(parsed).encode("utf-8")
+
+
+def _canonical_bytes(value):
+    return _serialize(value).encode("utf-8")
+
+
+def canonicalize_evidence(snapshot_json: str | bytes) -> bytes:
+    """Apply fhir-jcs-v1: emit fractions and exponents verbatim, otherwise use RFC 8785."""
+    return _canonical_bytes(_parse_json(snapshot_json))
 
 
 def build_receipt(
@@ -60,9 +67,7 @@ def build_receipt(
     delivery: dict,
 ) -> dict:
     """Build a Receipt from the original pre-truncation Snapshot JSON and delivered bytes."""
-    canonical = canonicalize_evidence(snapshot_json)
-    # Artifact digests hash compact resource JSON in its original member order.
-    snapshot = json.loads(snapshot_json)
+    snapshot = _parse_json(snapshot_json)
     if snapshot["version"] != "0.1.0":
         raise ValueError("Unsupported Snapshot version")
     return {
@@ -72,15 +77,13 @@ def build_receipt(
         "projection": projection,
         "coverage": coverage,
         "canonicalization": "fhir-jcs-v1",
-        "evidenceDigest": sha256(canonical).hexdigest(),
+        "evidenceDigest": sha256(_canonical_bytes(snapshot)).hexdigest(),
         "bytesDigest": sha256(delivered_bytes).hexdigest(),
         "artifacts": [
             {
                 "reference": item["reference"],
                 "version": item["version"],
-                "digest": sha256(
-                    json.dumps(item["resource"], separators=(",", ":")).encode("utf-8")
-                ).hexdigest(),
+                "digest": sha256(_canonical_bytes(item["resource"])).hexdigest(),
             }
             for item in snapshot["evidence"]
         ],

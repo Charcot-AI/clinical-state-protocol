@@ -36,6 +36,7 @@ def test_evidence_digest_ignores_key_order_and_whitespace():
 
     assert original != reordered
     assert first["evidenceDigest"] == second["evidenceDigest"]
+    assert first["artifacts"] == second["artifacts"]
 
 
 def test_evidence_digest_preserves_decimal_precision():
@@ -52,6 +53,21 @@ def test_evidence_digest_preserves_decimal_precision():
     with_integer = build_receipt(integer, b"payload", **metadata)
     assert with_decimal["evidenceDigest"] == sha256(canonical).hexdigest()
     assert with_decimal["evidenceDigest"] != with_integer["evidenceDigest"]
+
+
+def test_artifact_digests_preserve_decimal_precision():
+    case = LAB_CASES["atRelease"]
+    snapshot_json = json.dumps(case["snapshot"], separators=(",", ":"))
+    one_place = snapshot_json.replace('"value":12', '"value":2.0')
+    two_places = snapshot_json.replace('"value":12', '"value":2.00')
+    metadata = receipt_metadata(case)
+
+    first = build_receipt(one_place, b"payload", **metadata)
+    second = build_receipt(two_places, b"payload", **metadata)
+
+    assert first["evidenceDigest"] != second["evidenceDigest"]
+    assert first["artifacts"][0] == second["artifacts"][0]
+    assert first["artifacts"][1]["digest"] != second["artifacts"][1]["digest"]
 
 
 def test_bytes_digest_tracks_delivery_independently_of_evidence():
