@@ -1,9 +1,9 @@
-from copy import deepcopy
 import json
+from copy import deepcopy
 from pathlib import Path
 
-from jsonschema import Draft202012Validator
 import pytest
+from jsonschema import Draft202012Validator
 
 from csp_independent import (
     AuthContext,
@@ -54,6 +54,18 @@ def _default_auth(**overrides) -> AuthContext:
     return AuthContext(**params)
 
 
+def _default_coverage(**overrides) -> CoverageManifest:
+    params = {
+        "cut": "2026-01-01T15:00:00Z",
+        "window_start": "2026-01-01T00:00:00Z",
+        "window_end": "2026-01-02T00:00:00Z",
+        "resource_types": frozenset({"ServiceRequest", "Observation"}),
+        "manifest_version": "1",
+    }
+    params.update(overrides)
+    return CoverageManifest(**params)
+
+
 def test_lab_case_matches_contract_before_and_at_release():
     cases = _read_json("examples/lab.json")
     records = _lab_records()
@@ -66,6 +78,7 @@ def test_lab_case_matches_contract_before_and_at_release():
         historical=auth,
         current=auth,
         projections=LAB_PROJECTION,
+        coverage=_default_coverage(cut="2026-01-01T10:00:00Z"),
     )
     validator.validate(before)
     assert before == cases["beforeRelease"]["snapshot"]
@@ -76,9 +89,30 @@ def test_lab_case_matches_contract_before_and_at_release():
         historical=auth,
         current=auth,
         projections=LAB_PROJECTION,
+        coverage=_default_coverage(cut="2026-01-01T11:00:00Z"),
     )
     validator.validate(released)
     assert released == cases["atRelease"]["snapshot"]
+
+
+def test_missing_coverage_manifest_refuses_with_history_unavailable():
+    cases = _read_json("examples/lab.json")
+    records = _lab_records()
+    auth = _default_auth()
+
+    with pytest.raises(HistoryUnavailableError) as exc_info:
+        resolve(
+            cases["beforeRelease"]["request"],
+            records,
+            historical=auth,
+            current=auth,
+            projections=LAB_PROJECTION,
+        )
+
+    assert "historyUnavailable" in str(exc_info.value)
+    outcome = exc_info.value.to_operation_outcome()
+    assert outcome["resourceType"] == "OperationOutcome"
+    assert outcome["issue"][0]["severity"] == "error"
 
 
 def test_revisions_retractions_and_logical_deletions():
@@ -123,11 +157,14 @@ def test_revisions_retractions_and_logical_deletions():
     )
 
     auth = _default_auth()
+    coverage = _default_coverage()
     req = deepcopy(cases["atRelease"]["request"])
 
     # At 11:30, v1 is still the visible version.
     req["asOf"] = "2026-01-01T11:30:00Z"
-    snap_1130 = resolve(req, records, historical=auth, current=auth, projections=LAB_PROJECTION)
+    snap_1130 = resolve(
+        req, records, historical=auth, current=auth, projections=LAB_PROJECTION, coverage=coverage
+    )
     assert [(e["reference"], e["version"]) for e in snap_1130["evidence"]] == [
         ("ServiceRequest/lab-order", "1"),
         ("Observation/lab-result", "1"),
@@ -135,7 +172,9 @@ def test_revisions_retractions_and_logical_deletions():
 
     # At 12:00, the amended v2 supersedes v1.
     req["asOf"] = "2026-01-01T12:00:00Z"
-    snap_1200 = resolve(req, records, historical=auth, current=auth, projections=LAB_PROJECTION)
+    snap_1200 = resolve(
+        req, records, historical=auth, current=auth, projections=LAB_PROJECTION, coverage=coverage
+    )
     assert [(e["reference"], e["version"]) for e in snap_1200["evidence"]] == [
         ("ServiceRequest/lab-order", "1"),
         ("Observation/lab-result", "2"),
@@ -144,14 +183,18 @@ def test_revisions_retractions_and_logical_deletions():
 
     # At 13:00, entered-in-error hides the Observation without falling back to v2.
     req["asOf"] = "2026-01-01T13:00:00Z"
-    snap_1300 = resolve(req, records, historical=auth, current=auth, projections=LAB_PROJECTION)
+    snap_1300 = resolve(
+        req, records, historical=auth, current=auth, projections=LAB_PROJECTION, coverage=coverage
+    )
     assert [(e["reference"], e["version"]) for e in snap_1300["evidence"]] == [
         ("ServiceRequest/lab-order", "1"),
     ]
 
     # At 14:00, logical deletion hides the ServiceRequest as well.
     req["asOf"] = "2026-01-01T14:00:00Z"
-    snap_1400 = resolve(req, records, historical=auth, current=auth, projections=LAB_PROJECTION)
+    snap_1400 = resolve(
+        req, records, historical=auth, current=auth, projections=LAB_PROJECTION, coverage=coverage
+    )
     assert snap_1400["evidence"] == []
 
 
@@ -177,6 +220,7 @@ def test_ambiguous_availability_tie_fails_closed():
             historical=_default_auth(),
             current=_default_auth(),
             projections=LAB_PROJECTION,
+            coverage=_default_coverage(),
         )
 
     outcome = exc_info.value.to_operation_outcome()
@@ -202,26 +246,34 @@ def test_valid_time_half_open_window_and_patient_isolation():
     )
 
     auth = _default_auth(patients=frozenset({"Patient/example", "Patient/other"}))
+    coverage = _default_coverage()
     req = deepcopy(cases["atRelease"]["request"])
 
     # Cross-patient record is excluded even when actor has access to both patients.
-    snap = resolve(req, records, historical=auth, current=auth, projections=LAB_PROJECTION)
+    snap = resolve(
+        req, records, historical=auth, current=auth, projections=LAB_PROJECTION, coverage=coverage
+    )
     assert all(e["reference"] != "Observation/other-obs" for e in snap["evidence"])
 
     # Half-open [start, end): end == 09:00 excludes records at 09:00.
     req["validTime"] = {"start": "2026-01-01T08:00:00Z", "end": "2026-01-01T09:00:00Z"}
-    snap_excluded = resolve(req, records, historical=auth, current=auth, projections=LAB_PROJECTION)
+    snap_excluded = resolve(
+        req, records, historical=auth, current=auth, projections=LAB_PROJECTION, coverage=coverage
+    )
     assert snap_excluded["evidence"] == []
 
     # Half-open [start, end): start == 09:00 includes records at 09:00.
     req["validTime"] = {"start": "2026-01-01T09:00:00Z", "end": "2026-01-01T09:00:01Z"}
-    snap_included = resolve(req, records, historical=auth, current=auth, projections=LAB_PROJECTION)
+    snap_included = resolve(
+        req, records, historical=auth, current=auth, projections=LAB_PROJECTION, coverage=coverage
+    )
     assert len(snap_included["evidence"]) == 2
 
 
 def test_dual_authorization_intersection_and_security_labels():
     cases = _read_json("examples/lab.json")
     records = _lab_records()
+    coverage = _default_coverage()
     req = cases["atRelease"]["request"]
 
     # Current revocation overrides historical permission.
@@ -231,6 +283,7 @@ def test_dual_authorization_intersection_and_security_labels():
         historical=_default_auth(),
         current=_default_auth(revoked=True),
         projections=LAB_PROJECTION,
+        coverage=coverage,
     )
     assert snap_revoked["evidence"] == []
 
@@ -241,6 +294,7 @@ def test_dual_authorization_intersection_and_security_labels():
         historical=_default_auth(),
         current=_default_auth(scopes=("patient/ServiceRequest.rs",)),
         projections=LAB_PROJECTION,
+        coverage=coverage,
     )
     assert [e["reference"] for e in snap_narrow["evidence"]] == ["ServiceRequest/lab-order"]
 
@@ -251,6 +305,7 @@ def test_dual_authorization_intersection_and_security_labels():
         historical=_default_auth(scopes=("patient/Observation.cu",)),
         current=_default_auth(),
         projections=LAB_PROJECTION,
+        coverage=coverage,
     )
     assert snap_write_only["evidence"] == []
 
@@ -261,6 +316,7 @@ def test_dual_authorization_intersection_and_security_labels():
         historical=_default_auth(),
         current=_default_auth(denied_references=frozenset({"Observation/lab-result"})),
         projections=LAB_PROJECTION,
+        coverage=coverage,
     )
     assert [e["reference"] for e in snap_consent["evidence"]] == ["ServiceRequest/lab-order"]
 
@@ -273,6 +329,7 @@ def test_dual_authorization_intersection_and_security_labels():
         historical=_default_auth(),
         current=_default_auth(),
         projections=LAB_PROJECTION,
+        coverage=coverage,
     )
     assert [e["reference"] for e in snap_unknown_label["evidence"]] == ["ServiceRequest/lab-order"]
 
@@ -287,6 +344,7 @@ def test_dual_authorization_intersection_and_security_labels():
         ),
         current=_default_auth(),
         projections=LAB_PROJECTION,
+        coverage=coverage,
     )
     assert len(snap_cat_match["evidence"]) == 2
 
@@ -298,6 +356,7 @@ def test_dual_authorization_intersection_and_security_labels():
         ),
         current=_default_auth(),
         projections=LAB_PROJECTION,
+        coverage=coverage,
     )
     assert [e["reference"] for e in snap_cat_miss["evidence"]] == ["ServiceRequest/lab-order"]
 
@@ -327,6 +386,7 @@ def test_projection_fields_and_budget():
         historical=_default_auth(),
         current=_default_auth(),
         projections=projections,
+        coverage=_default_coverage(),
     )
     validator.validate(snap)
     assert len(snap["evidence"]) == 1
@@ -338,12 +398,7 @@ def test_strict_coverage_and_request_validation():
     records = _lab_records()
     req = deepcopy(cases["atRelease"]["request"])
 
-    coverage = CoverageManifest(
-        cut="2026-01-01T10:30:00Z",
-        window_start="2026-01-01T00:00:00Z",
-        window_end="2026-01-02T00:00:00Z",
-        resource_types=frozenset({"ServiceRequest", "Observation"}),
-    )
+    coverage = _default_coverage(cut="2026-01-01T10:30:00Z")
     with pytest.raises(HistoryUnavailableError):
         resolve(
             req,
@@ -363,4 +418,5 @@ def test_strict_coverage_and_request_validation():
             historical=_default_auth(),
             current=_default_auth(),
             projections=LAB_PROJECTION,
+            coverage=_default_coverage(),
         )

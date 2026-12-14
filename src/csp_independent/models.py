@@ -63,3 +63,4 @@ class CoverageManifest:
     window_start: str
     window_end: str
     resource_types: frozenset[str]
+    manifest_version: str = "1"

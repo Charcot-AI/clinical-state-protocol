@@ -1,7 +1,7 @@
+import re
 from collections.abc import Iterable, Mapping
 from copy import deepcopy
 from datetime import datetime
-import re
 from typing import Any
 from urllib.parse import parse_qsl
 
@@ -17,9 +17,7 @@ from .models import (
 PROTOCOL_VERSION = "0.1.0"
 _PATIENT_RE = re.compile(r"^Patient/[A-Za-z0-9.-]{1,64}$")
 _ENCOUNTER_RE = re.compile(r"^Encounter/[A-Za-z0-9.-]{1,64}$")
-_SCOPE_RE = re.compile(
-    r"^(patient|user|system)/([A-Za-z]+|\*)\.([cruds]+)(?:\?(.+))?$"
-)
+_SCOPE_RE = re.compile(r"^(patient|user|system)/([A-Za-z]+|\*)\.([cruds]+)(?:\?(.+))?$")
 _ALLOWED_REQUEST_KEYS = frozenset(
     {
         "version",
@@ -34,7 +32,9 @@ _ALLOWED_REQUEST_KEYS = frozenset(
 )
 
 
-def _parse_timestamp(value: Any, *, field_name: str, error_cls: type[Exception] = InvalidRequestError) -> datetime:
+def _parse_timestamp(
+    value: Any, *, field_name: str, error_cls: type[Exception] = InvalidRequestError
+) -> datetime:
     if not isinstance(value, str) or not value:
         raise error_cls(f"{field_name} must be a non-empty RFC 3339 timestamp")
     normalized = f"{value[:-1]}+00:00" if value.endswith(("Z", "z")) else value
@@ -48,7 +48,9 @@ def _parse_timestamp(value: Any, *, field_name: str, error_cls: type[Exception] 
     return parsed
 
 
-def _validate_request(request: Mapping[str, Any]) -> tuple[datetime, tuple[datetime, datetime] | None]:
+def _validate_request(
+    request: Mapping[str, Any],
+) -> tuple[datetime, tuple[datetime, datetime] | None]:
     if not isinstance(request, Mapping):
         raise InvalidRequestError("request must be a mapping")
 
@@ -93,7 +95,9 @@ def _validate_request(request: Mapping[str, Any]) -> tuple[datetime, tuple[datet
                 or any(not isinstance(rt, str) or not rt for rt in rtypes)
                 or len(set(rtypes)) != len(rtypes)
             ):
-                raise InvalidRequestError("filters.resourceTypes must be a non-empty list of unique strings")
+                raise InvalidRequestError(
+                    "filters.resourceTypes must be a non-empty list of unique strings"
+                )
 
     purpose = request.get("purposeOfUse")
     if (
@@ -117,32 +121,55 @@ def _validate_request(request: Mapping[str, Any]) -> tuple[datetime, tuple[datet
     ):
         raise InvalidRequestError("projection with id, version, and deidentification is required")
     if projection.get("deidentification") != "none":
-        raise InvalidRequestError(f"unsupported deidentification: {projection.get('deidentification')!r}")
+        raise InvalidRequestError(
+            f"unsupported deidentification: {projection.get('deidentification')!r}"
+        )
 
     return as_of_dt, window
 
 
 def _check_coverage(
-    coverage: CoverageManifest,
+    coverage: CoverageManifest | None,
     as_of_dt: datetime,
     window: tuple[datetime, datetime] | None,
     resource_types: list[str] | None,
 ) -> None:
-    cut_dt = _parse_timestamp(coverage.cut, field_name="coverage.cut", error_cls=HistoryUnavailableError)
+    if coverage is None:
+        raise HistoryUnavailableError("historyUnavailable: coverage manifest is required")
+    if not isinstance(coverage.manifest_version, str) or not coverage.manifest_version:
+        raise HistoryUnavailableError("historyUnavailable: coverage manifest version is required")
+
+    cut_dt = _parse_timestamp(
+        coverage.cut, field_name="coverage.cut", error_cls=HistoryUnavailableError
+    )
     if as_of_dt > cut_dt:
-        raise HistoryUnavailableError("requested asOf exceeds proven coverage cut")
+        raise HistoryUnavailableError(
+            "historyUnavailable: requested asOf exceeds proven coverage cut"
+        )
 
     cov_start = _parse_timestamp(
-        coverage.window_start, field_name="coverage.window_start", error_cls=HistoryUnavailableError
+        coverage.window_start,
+        field_name="coverage.window_start",
+        error_cls=HistoryUnavailableError,
     )
     cov_end = _parse_timestamp(
-        coverage.window_end, field_name="coverage.window_end", error_cls=HistoryUnavailableError
+        coverage.window_end,
+        field_name="coverage.window_end",
+        error_cls=HistoryUnavailableError,
     )
+    if cov_start > cov_end:
+        raise HistoryUnavailableError("historyUnavailable: invalid coverage window")
     if window is not None and (window[0] < cov_start or window[1] > cov_end):
-        raise HistoryUnavailableError("requested validTime exceeds proven coverage window")
+        raise HistoryUnavailableError(
+            "historyUnavailable: requested validTime exceeds proven coverage window"
+        )
 
+    if not coverage.resource_types:
+        raise HistoryUnavailableError("historyUnavailable: coverage declares no resourceTypes")
     if resource_types is not None and not set(resource_types).issubset(coverage.resource_types):
-        raise HistoryUnavailableError("requested resourceTypes exceed proven coverage")
+        raise HistoryUnavailableError(
+            "historyUnavailable: requested resourceTypes exceed proven coverage"
+        )
 
 
 def _select_as_of_versions(
@@ -197,11 +224,17 @@ def _matches_valid_time_window(
         return False
     win_start, win_end = window
     if isinstance(valid_time, str):
-        instant = _parse_timestamp(valid_time, field_name="validTime", error_cls=HistoryUnavailableError)
+        instant = _parse_timestamp(
+            valid_time, field_name="validTime", error_cls=HistoryUnavailableError
+        )
         return win_start <= instant < win_end
     if isinstance(valid_time, Mapping) and set(valid_time.keys()) == {"start", "end"}:
-        start_dt = _parse_timestamp(valid_time["start"], field_name="validTime.start", error_cls=HistoryUnavailableError)
-        end_dt = _parse_timestamp(valid_time["end"], field_name="validTime.end", error_cls=HistoryUnavailableError)
+        start_dt = _parse_timestamp(
+            valid_time["start"], field_name="validTime.start", error_cls=HistoryUnavailableError
+        )
+        end_dt = _parse_timestamp(
+            valid_time["end"], field_name="validTime.end", error_cls=HistoryUnavailableError
+        )
         if start_dt > end_dt:
             raise HistoryUnavailableError("record validTime.start exceeds validTime.end")
         if start_dt == end_dt:
@@ -237,14 +270,14 @@ def _matches_clinical_filters(
             return False
 
     filters = request.get("filters")
-    if isinstance(filters, Mapping) and "resourceTypes" in filters:
-        if resource.get("resourceType") not in filters["resourceTypes"]:
-            return False
-
-    if window is not None and not _matches_valid_time_window(valid_time, window):
+    if (
+        isinstance(filters, Mapping)
+        and "resourceTypes" in filters
+        and resource.get("resourceType") not in filters["resourceTypes"]
+    ):
         return False
 
-    return True
+    return window is None or _matches_valid_time_window(valid_time, window)
 
 
 def _matches_token(field_value: Any, token: str) -> bool:
@@ -262,7 +295,9 @@ def _matches_token(field_value: Any, token: str) -> bool:
     if isinstance(field_value, Mapping):
         if "coding" in field_value and isinstance(field_value["coding"], list):
             for coding in field_value["coding"]:
-                if isinstance(coding, Mapping) and _matches_coding(coding, expected_system, expected_code):
+                if isinstance(coding, Mapping) and _matches_coding(
+                    coding, expected_system, expected_code
+                ):
                     return True
         if "code" in field_value:
             return _matches_coding(field_value, expected_system, expected_code)
@@ -272,15 +307,15 @@ def _matches_token(field_value: Any, token: str) -> bool:
     return False
 
 
-def _matches_coding(coding: Mapping[str, Any], expected_system: str | None, expected_code: str) -> bool:
+def _matches_coding(
+    coding: Mapping[str, Any], expected_system: str | None, expected_code: str
+) -> bool:
     code = coding.get("code")
     if not isinstance(code, str):
         return False
     if expected_code and code != expected_code:
         return False
-    if expected_system is not None and coding.get("system") != expected_system:
-        return False
-    return True
+    return expected_system is None or coding.get("system") == expected_system
 
 
 def _scope_allows_resource(scope: str, resource: Mapping[str, Any]) -> bool:
@@ -386,12 +421,13 @@ def resolve(
         raise InvalidRequestError(f"unknown projection: {proj_key[0]}@{proj_key[1]}")
     rule = projections[proj_key]
 
-    if coverage is not None:
-        filters = request.get("filters")
-        rtypes = filters.get("resourceTypes") if isinstance(filters, Mapping) else None
-        _check_coverage(coverage, as_of_dt, window, rtypes)
+    filters = request.get("filters")
+    rtypes = filters.get("resourceTypes") if isinstance(filters, Mapping) else None
+    _check_coverage(coverage, as_of_dt, window, rtypes)
 
-    if not (_context_allows_request(historical, request) and _context_allows_request(current, request)):
+    if not (
+        _context_allows_request(historical, request) and _context_allows_request(current, request)
+    ):
         return {
             "version": PROTOCOL_VERSION,
             "asOf": request["asOf"],
@@ -406,8 +442,7 @@ def resolve(
         if not _matches_clinical_filters(record, valid_time, request, window):
             continue
         if not (
-            _context_allows_record(historical, record)
-            and _context_allows_record(current, record)
+            _context_allows_record(historical, record) and _context_allows_record(current, record)
         ):
             continue
 
