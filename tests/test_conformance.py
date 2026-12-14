@@ -6,11 +6,12 @@ import pytest
 from conformance.oracle import expected_response
 from conformance.runner import load_cases, run
 
-
 CASES = list(load_cases())
 
 
-@pytest.mark.parametrize("case,request_data,source", CASES, ids=[case["id"] for case, _, _ in CASES])
+@pytest.mark.parametrize(
+    "case,request_data,source", CASES, ids=[case["id"] for case, _, _ in CASES]
+)
 def test_oracle_matches_handwritten_expectations(case, request_data, source):
     expected = expected_response(request_data, source)
     if "refusal" in case:
@@ -19,7 +20,9 @@ def test_oracle_matches_handwritten_expectations(case, request_data, source):
         assert "code" not in expected
 
     entries = json.loads(
-        (Path(__file__).resolve().parents[1] / "conformance/cases/lab.json").read_text(encoding="utf-8")
+        (Path(__file__).resolve().parents[1] / "conformance/cases/lab.json").read_text(
+            encoding="utf-8"
+        )
     )["history"]
 
     def identity(item):
@@ -68,13 +71,18 @@ def test_runner_detects_use_of_clinical_time_instead_of_availability():
 def test_runner_detects_existence_leaks(side_channel):
     def implementation(request, source):
         response = expected_response(request, source)
-        if request["asOf"].endswith("T11:00:00Z") and source["currentScope"] == ["ServiceRequest", "Observation"]:
+        if request["asOf"].endswith("T11:00:00Z") and source["currentScope"] == [
+            "ServiceRequest",
+            "Observation",
+        ]:
             for item in source["history"]:
                 if item["resource"]["resourceType"] == "DiagnosticReport":
                     if side_channel == "total":
                         response["total"] = len(response["evidence"]) + 1
                     elif side_channel == "reference":
-                        response["evidence"][0]["resource"]["supportingInfo"] = [{"reference": item["reference"]}]
+                        response["evidence"][0]["resource"]["supportingInfo"] = [
+                            {"reference": item["reference"]}
+                        ]
                     else:
                         return {"code": "historyUnavailable", "reason": item["reference"]}
         return response

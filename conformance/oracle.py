@@ -12,7 +12,10 @@ def expected_response(request, source):
 
     cutoff = _instant(request["asOf"])
     eligible = [item for item in source["history"] if _instant(item["availableAt"]) <= cutoff]
-    latest = {item["reference"]: item for item in sorted(eligible, key=lambda item: _instant(item["availableAt"]))}
+    latest = {
+        item["reference"]: item
+        for item in sorted(eligible, key=lambda item: _instant(item["availableAt"]))
+    }
     purpose = request["purposeOfUse"]["code"]
     allowed = set(source["historicalScopeByPurpose"].get(purpose, ())) & set(source["currentScope"])
     fields = source["projections"][request["projection"]["id"]]
@@ -24,6 +27,8 @@ def expected_response(request, source):
             and resource["subject"]["reference"] == request["patient"]
             and resource["status"] != "entered-in-error"
         ):
-            evidence.append({**item, "resource": {key: resource[key] for key in fields if key in resource}})
+            evidence.append(
+                {**item, "resource": {key: resource[key] for key in fields if key in resource}}
+            )
 
     return {"version": request["version"], "asOf": request["asOf"], "evidence": evidence}

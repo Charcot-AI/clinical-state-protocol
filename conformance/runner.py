@@ -22,11 +22,21 @@ def load_cases():
         for case in corpus["cases"]:
             request = deepcopy(corpus["request"])
             request["asOf"] = case["asOf"]
-            request["purposeOfUse"]["code"] = case.get("purposeOfUse", request["purposeOfUse"]["code"])
+            request["purposeOfUse"]["code"] = case.get(
+                "purposeOfUse", request["purposeOfUse"]["code"]
+            )
             request["projection"]["id"] = case.get("projection", request["projection"]["id"])
-            source = corpus["source"] | case.get("source", {}) | {
-                "history": [item for key, item in corpus["history"].items() if key not in case.get("exclude", ())]
-            }
+            source = (
+                corpus["source"]
+                | case.get("source", {})
+                | {
+                    "history": [
+                        item
+                        for key, item in corpus["history"].items()
+                        if key not in case.get("exclude", ())
+                    ]
+                }
+            )
             yield case, request, source
 
 
@@ -34,9 +44,13 @@ def _contains(actual, expected):
     if type(actual) is not type(expected):
         return False
     if isinstance(expected, dict):
-        return all(key in actual and _contains(actual[key], value) for key, value in expected.items())
+        return all(
+            key in actual and _contains(actual[key], value) for key, value in expected.items()
+        )
     if isinstance(expected, list):
-        return len(actual) >= len(expected) and all(_contains(a, b) for a, b in zip(actual, expected))
+        return len(actual) >= len(expected) and all(
+            _contains(a, b) for a, b in zip(actual, expected)
+        )
     return actual == expected
 
 
@@ -88,38 +102,53 @@ def run(implementation):
             pairs[case_id] = case["sameResponseAs"]
         try:
             actual = implementation(deepcopy(request), deepcopy(source))
-        except Exception:
+        # An adapter crash fails this case without exposing its exception.
+        except Exception:  # noqa: BLE001, S112
             continue
         responses[case_id] = deepcopy(actual)
         actual_refusal = actual == {"code": "historyUnavailable"}
         valid_snapshot = snapshot_schema.is_valid(actual)
-        result["validResponse"] = actual_refusal or (valid_snapshot and actual["asOf"] == request["asOf"])
+        result["validResponse"] = actual_refusal or (
+            valid_snapshot and actual["asOf"] == request["asOf"]
+        )
         result["refusalCorrect"] = actual_refusal if refusal else valid_snapshot
         if refusal or not valid_snapshot:
             result["leakage"] = not actual_refusal
         else:
-            result["leakage"], result["recalled"] = _compare_evidence(actual["evidence"], expected["evidence"])
+            result["leakage"], result["recalled"] = _compare_evidence(
+                actual["evidence"], expected["evidence"]
+            )
 
     for case_id, control in pairs.items():
-        if case_id in responses and control in responses and responses[case_id] != responses[control]:
+        if (
+            case_id in responses
+            and control in responses
+            and responses[case_id] != responses[control]
+        ):
             results[case_id]["leakage"] = True
 
     expected_count = sum(result["expected"] for result in results.values())
     recall = sum(result["recalled"] for result in results.values()) / expected_count
     leakage = sum(result["leakage"] for result in results.values())
-    refusal_correctness = sum(result["refusalCorrect"] for result in results.values()) / len(results)
+    refusal_correctness = sum(result["refusalCorrect"] for result in results.values()) / len(
+        results
+    )
     return {
         "leakageCases": leakage,
         "recall": recall,
         "refusalCorrectness": refusal_correctness,
-        "passed": leakage == 0 and recall == 1 and refusal_correctness == 1
+        "passed": leakage == 0
+        and recall == 1
+        and refusal_correctness == 1
         and all(result["validResponse"] for result in results.values()),
         "cases": results,
     }
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Score a replay implementation against synthetic cases.")
+    parser = argparse.ArgumentParser(
+        description="Score a replay implementation against synthetic cases."
+    )
     parser.add_argument("implementation", help="Import path in module:callable form")
     args = parser.parse_args()
     module, separator, name = args.implementation.partition(":")
