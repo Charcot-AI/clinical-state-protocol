@@ -1,0 +1,230 @@
+{
+  "beforeRelease": {
+    "request": {
+      "version": "0.1.0",
+      "patient": "Patient/example",
+      "asOf": "2026-01-01T10:00:00Z",
+      "validTime": {
+        "start": "2026-01-01T00:00:00Z",
+        "end": "2026-01-02T00:00:00Z"
+      },
+      "filters": {
+        "resourceTypes": [
+          "ServiceRequest",
+          "Observation"
+        ]
+      },
+      "purposeOfUse": {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+        "code": "TREAT"
+      },
+      "projection": {
+        "id": "lab",
+        "version": "1",
+        "deidentification": "none"
+      }
+    },
+    "snapshot": {
+      "version": "0.1.0",
+      "asOf": "2026-01-01T10:00:00Z",
+      "evidence": [
+        {
+          "reference": "ServiceRequest/lab-order",
+          "version": "1",
+          "validTime": "2026-01-01T09:00:00Z",
+          "availableAt": "2026-01-01T09:00:00Z",
+          "resource": {
+            "resourceType": "ServiceRequest",
+            "id": "lab-order",
+            "meta": {
+              "versionId": "1"
+            },
+            "status": "active",
+            "intent": "order",
+            "subject": {
+              "reference": "Patient/example"
+            },
+            "code": {
+              "concept": {
+                "text": "Hemoglobin"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "receipt": {
+      "version": "0.1.0",
+      "asOf": "2026-01-01T10:00:00Z",
+      "policy": {
+        "historical": "1",
+        "current": "1"
+      },
+      "projection": {
+        "id": "lab",
+        "version": "1"
+      },
+      "coverage": {
+        "source": "synthetic-record",
+        "channel": "lab",
+        "cut": "2026-01-01T10:00:00Z",
+        "window": {
+          "start": "2026-01-01T00:00:00Z",
+          "end": "2026-01-02T00:00:00Z"
+        },
+        "resourceTypes": [
+          "ServiceRequest",
+          "Observation"
+        ],
+        "manifestVersion": "1"
+      },
+      "canonicalization": "fhir-jcs-v1",
+      "evidenceDigest": "52cf396cb37e137016fca3090caa23040ab0250ba27883069db4458a6fd7aa74",
+      "bytesDigest": "ee52380ba6720714b0f48327b016d4fa11bc4dbdfdc4ab5004b26f3a7e82edd9",
+      "artifacts": [
+        {
+          "reference": "ServiceRequest/lab-order",
+          "version": "1",
+          "digest": "5d14a7cbd2ab66ac3726a8039b5a13e6325fcc510bc7cbb02a20a7cc2f79ff74"
+        }
+      ],
+      "delivery": {
+        "mediaType": "application/json",
+        "stage": "response-body",
+        "truncated": false
+      }
+    }
+  },
+  "atRelease": {
+    "request": {
+      "version": "0.1.0",
+      "patient": "Patient/example",
+      "asOf": "2026-01-01T11:00:00Z",
+      "validTime": {
+        "start": "2026-01-01T00:00:00Z",
+        "end": "2026-01-02T00:00:00Z"
+      },
+      "filters": {
+        "resourceTypes": [
+          "ServiceRequest",
+          "Observation"
+        ]
+      },
+      "purposeOfUse": {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+        "code": "TREAT"
+      },
+      "projection": {
+        "id": "lab",
+        "version": "1",
+        "deidentification": "none"
+      }
+    },
+    "snapshot": {
+      "version": "0.1.0",
+      "asOf": "2026-01-01T11:00:00Z",
+      "evidence": [
+        {
+          "reference": "ServiceRequest/lab-order",
+          "version": "1",
+          "validTime": "2026-01-01T09:00:00Z",
+          "availableAt": "2026-01-01T09:00:00Z",
+          "resource": {
+            "resourceType": "ServiceRequest",
+            "id": "lab-order",
+            "meta": {
+              "versionId": "1"
+            },
+            "status": "active",
+            "intent": "order",
+            "subject": {
+              "reference": "Patient/example"
+            },
+            "code": {
+              "concept": {
+                "text": "Hemoglobin"
+              }
+            }
+          }
+        },
+        {
+          "reference": "Observation/lab-result",
+          "version": "1",
+          "validTime": "2026-01-01T09:00:00Z",
+          "availableAt": "2026-01-01T11:00:00Z",
+          "resource": {
+            "resourceType": "Observation",
+            "id": "lab-result",
+            "meta": {
+              "versionId": "1"
+            },
+            "status": "final",
+            "code": {
+              "text": "Hemoglobin"
+            },
+            "subject": {
+              "reference": "Patient/example"
+            },
+            "basedOn": [
+              {
+                "reference": "ServiceRequest/lab-order"
+              }
+            ],
+            "effectiveDateTime": "2026-01-01T09:00:00Z",
+            "issued": "2026-01-01T11:00:00Z",
+            "valueQuantity": {
+              "value": 12,
+              "unit": "g/dL"
+            }
+          }
+        }
+      ]
+    },
+    "receipt": {
+      "version": "0.1.0",
+      "asOf": "2026-01-01T11:00:00Z",
+      "policy": {
+        "historical": "1",
+        "current": "1"
+      },
+      "projection": {
+        "id": "lab",
+        "version": "1"
+      },
+      "coverage": {
+        "source": "synthetic-record",
+        "channel": "lab",
+        "cut": "2026-01-01T11:00:00Z",
+        "window": {
+          "start": "2026-01-01T00:00:00Z",
+          "end": "2026-01-02T00:00:00Z"
+        },
+        "resourceTypes": [
+          "ServiceRequest",
+          "Observation"
+        ],
+        "manifestVersion": "1"
+      },
+      "canonicalization": "fhir-jcs-v1",
+      "evidenceDigest": "60e59c9e4e8accc0672b9a5f6f02145b1faac8bbeab132176f98470a433b2f71",
+      "bytesDigest": "f35965ac635fd30b86d780a6086753739555aaf9de04ae2ddd7fb438ada16912",
+      "artifacts": [
+        {
+          "reference": "ServiceRequest/lab-order",
+          "version": "1",
+          "digest": "5d14a7cbd2ab66ac3726a8039b5a13e6325fcc510bc7cbb02a20a7cc2f79ff74"
+        },
+        {
+          "reference": "Observation/lab-result",
+          "version": "1",
+          "digest": "2ca30c8f5cafb07760a15e416b261d416f09033e3de93973cbf155dbf6ee7fa8"
+        }
+      ],
+      "delivery": {
+        "mediaType": "application/json",
+        "stage": "response-body",
+        "truncated": false
+      }
+    }
+  }
+}
