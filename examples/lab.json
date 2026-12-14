@@ -85,7 +85,7 @@
         {
           "reference": "ServiceRequest/lab-order",
           "version": "1",
-          "digest": "5d14a7cbd2ab66ac3726a8039b5a13e6325fcc510bc7cbb02a20a7cc2f79ff74"
+          "digest": "9efd0a6548eea89e6f27907df7b03e260c8c23134f9c8727311889187958a921"
         }
       ],
       "delivery": {
@@ -212,12 +212,12 @@
         {
           "reference": "ServiceRequest/lab-order",
           "version": "1",
-          "digest": "5d14a7cbd2ab66ac3726a8039b5a13e6325fcc510bc7cbb02a20a7cc2f79ff74"
+          "digest": "9efd0a6548eea89e6f27907df7b03e260c8c23134f9c8727311889187958a921"
         },
         {
           "reference": "Observation/lab-result",
           "version": "1",
-          "digest": "2ca30c8f5cafb07760a15e416b261d416f09033e3de93973cbf155dbf6ee7fa8"
+          "digest": "675bae1b3621313f40fc1ea8db243692992a0e843cb8a15082107b191f99d418"
         }
       ],
       "delivery": {
