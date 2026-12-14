@@ -53,7 +53,10 @@ def _available_at(resource):
             raise ValueError
         updated = meta["lastUpdated"]
         stored_at = _instant(updated)
-        if resource["resourceType"] == "Observation" and resource.get("status") != "entered-in-error":
+        if (
+            resource["resourceType"] == "Observation"
+            and resource.get("status") != "entered-in-error"
+        ):
             issued = resource["issued"]
             released_at = _instant(issued)
             if released_at > stored_at:

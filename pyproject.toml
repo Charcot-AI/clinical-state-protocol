@@ -4,7 +4,10 @@ version = "0.1.0"
 requires-python = ">=3.10"
 
 [dependency-groups]
-dev = ["jsonschema[format]>=4.23,<5", "pytest>=8.3,<9"]
+dev = ["jsonschema[format]>=4.23,<5", "pytest>=8.3,<9", "ruff>=0.17.7"]
+
+[tool.ruff]
+line-length = 100
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

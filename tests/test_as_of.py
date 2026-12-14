@@ -7,7 +7,6 @@ from jsonschema import Draft202012Validator
 
 from csp.core.as_of import HistoryUnavailable, query
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -15,9 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def lab():
     cases = json.loads((ROOT / "examples/lab.json").read_text(encoding="utf-8"))
     before, released = (cases[key]["request"] for key in ("beforeRelease", "atRelease"))
-    order, result = [
-        item["resource"] for item in cases["atRelease"]["snapshot"]["evidence"]
-    ]
+    order, result = [item["resource"] for item in cases["atRelease"]["snapshot"]["evidence"]]
     order.update(occurrenceDateTime="2026-01-01T09:00:00Z")
     order["meta"]["lastUpdated"] = "2026-01-01T08:55:00Z"
     result["meta"]["lastUpdated"] = result["issued"]
@@ -53,7 +50,10 @@ def test_publication_can_be_later_than_storage(lab):
     before, released, versions, coverage = lab
     versions[1]["meta"]["lastUpdated"] = "2026-01-01T09:05:00Z"
     assert len(query(before, versions, coverage=coverage)["evidence"]) == 1
-    assert query(released, versions, coverage=coverage)["evidence"][1]["availableAt"] == versions[1]["issued"]
+    assert (
+        query(released, versions, coverage=coverage)["evidence"][1]["availableAt"]
+        == versions[1]["issued"]
+    )
 
 
 def test_correction_cannot_use_earlier_release_time_or_revive_old_version(lab):
@@ -67,9 +67,9 @@ def test_correction_cannot_use_earlier_release_time_or_revive_old_version(lab):
     coverage["cut"] = later["asOf"]
 
     assert query(released, versions, coverage=coverage)["evidence"][0]["version"] == "1"
-    assert [item["reference"] for item in query(later, versions, coverage=coverage)["evidence"]] == [
-        "ServiceRequest/lab-order"
-    ]
+    assert [
+        item["reference"] for item in query(later, versions, coverage=coverage)["evidence"]
+    ] == ["ServiceRequest/lab-order"]
     later["validTime"]["end"] = "2026-01-03T00:00:00Z"
     coverage.pop("window")
     corrected = query(later, versions, coverage=coverage)["evidence"][0]
