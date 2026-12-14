@@ -20,7 +20,9 @@ def test_receipt_matches_lab_vector_and_schema(case):
     snapshot_json = json.dumps(case["snapshot"], separators=(",", ":")).encode("utf-8")
     receipt = build_receipt(snapshot_json, snapshot_json, **receipt_metadata(case))
     schema = json.loads((ROOT / "schemas/receipt.schema.json").read_text(encoding="utf-8"))
-    Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER).validate(receipt)
+    Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER).validate(
+        receipt
+    )
 
     assert receipt == case["receipt"]
 

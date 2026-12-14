@@ -55,9 +55,9 @@ def test_lab_examples_show_result_only_after_release():
                 "reference": item["reference"],
                 "version": item["version"],
                 "digest": sha256(
-                    json.dumps(
-                        item["resource"], sort_keys=True, separators=(",", ":")
-                    ).encode("utf-8")
+                    json.dumps(item["resource"], sort_keys=True, separators=(",", ":")).encode(
+                        "utf-8"
+                    )
                 ).hexdigest(),
             }
             for item in snapshot["evidence"]
