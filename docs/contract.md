@@ -22,5 +22,6 @@ A `Receipt` records the policy and projection versions, the source cut and its a
 | --- | --- |
 | `evidenceDigest` | The authorized projection in a canonical form, before transport truncation. |
 | `bytesDigest` | The exact bytes at the declared point of delivery. |
+| `artifacts[].digest` | The corresponding resource in the same canonical form as the evidence. |
 
 The proposed canonical form, `fhir-jcs-v1`, preserves the stated precision of [FHIR decimals](https://hl7.org/fhir/R5/datatypes.html#decimal) before applying the [JSON Canonicalization Scheme](https://www.rfc-editor.org/rfc/rfc8785.html). For example, `2.00` and `2` can express different precision. Schema validation alone cannot establish authorization, history coverage, or digest integrity.
