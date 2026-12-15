@@ -121,7 +121,9 @@ def query(request, resources, *, coverage=None):
             visible[reference] = (instant, available_at, version, resource)
 
     evidence = []
-    for reference, (_, available_at, version, resource) in visible.items():
+    # The contract orders evidence by availability, then reference, then version.
+    ordered = sorted(visible.items(), key=lambda entry: (entry[1][0], entry[0], entry[1][2]))
+    for reference, (_, available_at, version, resource) in ordered:
         if resource.get("subject", {}).get("reference") != request["patient"]:
             continue
         if "encounter" in request and (

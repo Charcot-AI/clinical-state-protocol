@@ -29,13 +29,15 @@ The JSON Schemas are the contract for the envelopes around FHIR R5 resources. At
 | Field | Required? | Meaning |
 | --- | --- | --- |
 | `version`, `asOf` | Yes | Protocol version and decision cutoff. |
-| `evidence` | Yes | Selected evidence before transport truncation. The array can be empty. |
+| `evidence` | Yes | Selected evidence before transport truncation, in the order below. The array can be empty. |
 | `evidence[].reference`, `evidence[].version` | Yes | Nonempty source reference and version identifier. |
 | `evidence[].validTime` | No | Clinical date-time or interval, when known. |
 | `evidence[].validTime.start`, `evidence[].validTime.end` | Yes, for an interval | Date-time boundaries. |
 | `evidence[].availableAt` | Yes | Date-time when that version was available in the source channel. |
 | `evidence[].resource` | Yes | The projected resource object. |
 | `evidence[].resource.resourceType` | Yes | Nonempty FHIR resource type, such as `Observation`. Other resource fields are allowed. |
+
+Evidence is ordered by `availableAt` as an instant, then by `reference`, then by `version`, both compared as exact strings. The list reads in the order the records became available, and two implementations that select the same versions produce the same `evidenceDigest`.
 
 ## The Receipt separates evidence from delivered bytes
 
@@ -57,7 +59,7 @@ The JSON Schemas are the contract for the envelopes around FHIR R5 resources. At
 | `canonicalization` | Yes | The literal `"fhir-jcs-v1"`. |
 | `evidenceDigest` | Yes | SHA-256 of the canonical snapshot before transport truncation. |
 | `bytesDigest` | Yes | SHA-256 of the exact payload bytes at the declared delivery stage. |
-| `artifacts` | Yes | Records of the included versions. The array can be empty. |
+| `artifacts` | Yes | Records of the included versions, in evidence order. The array can be empty. |
 | `artifacts[].reference`, `artifacts[].version` | Yes | Nonempty source reference and version identifier. |
 | `artifacts[].digest` | Yes | SHA-256 of the corresponding canonical resource. |
 | `delivery` | Yes | Description of the payload at delivery. |
