@@ -26,6 +26,9 @@ def load_cases():
                 "purposeOfUse", request["purposeOfUse"]["code"]
             )
             request["projection"]["id"] = case.get("projection", request["projection"]["id"])
+            for field in ("encounter", "validTime"):
+                if field in case:
+                    request[field] = case[field]
             source = (
                 corpus["source"]
                 | case.get("source", {})

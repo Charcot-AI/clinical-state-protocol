@@ -9,7 +9,8 @@ objects, `replay(request, source)`, and returns a protocol `Snapshot` object
 or exactly `{"code": "historyUnavailable"}`. No credentials are needed. The
 runner prints a JSON score and exits with status 1 when a check fails.
 
-The request follows the published schema. The second argument is synthetic
+The request follows the published schema. Some cases set `encounter` or `validTime`;
+the adapter must apply them. The second argument is synthetic
 source data, not another protocol object: `history` contains versioned evidence
 entries in Snapshot shape, `historyComplete` indicates proven coverage, and
 `historicalScopeByPurpose` and `currentScope` list permitted resource types

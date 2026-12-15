@@ -1,6 +1,6 @@
 # Synthetic cases measure what a replay reveals and misses
 
-The [visibility oracle](../conformance/oracle.py) is a small function that computes expected responses from the synthetic histories. It uses the fixture's release times, historical and current permissions by resource type, and projection fields. The [lab cases](../conformance/cases/lab.json) cover release, amendments, retractions, restricted evidence, and incomplete history.
+The [visibility oracle](../conformance/oracle.py) is a small function that computes expected responses from the synthetic histories. It uses the fixture's release times, historical and current permissions by resource type, and projection fields. The [lab cases](../conformance/cases/lab.json) cover release, amendments, retractions, restricted evidence, and incomplete history. The [imaging cases](../conformance/cases/imaging.json) cover a preliminary report replaced by a final one after discharge, a document released at the same instant, the encounter filter, and the clinical window.
 
 ## Run the scorer against a callable
 

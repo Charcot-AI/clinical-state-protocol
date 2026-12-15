@@ -7,6 +7,13 @@ from conformance.oracle import expected_response
 from conformance.runner import load_cases, run
 
 CASES = list(load_cases())
+ROOT = Path(__file__).resolve().parents[1]
+HISTORIES = {
+    case["id"]: corpus["history"]
+    for path in (ROOT / "conformance/cases").glob("*.json")
+    for corpus in [json.loads(path.read_text(encoding="utf-8"))]
+    for case in corpus["cases"]
+}
 
 
 @pytest.mark.parametrize(
@@ -19,11 +26,7 @@ def test_oracle_matches_handwritten_expectations(case, request_data, source):
     else:
         assert "code" not in expected
 
-    entries = json.loads(
-        (Path(__file__).resolve().parents[1] / "conformance/cases/lab.json").read_text(
-            encoding="utf-8"
-        )
-    )["history"]
+    entries = HISTORIES[case["id"]]
 
     def identity(item):
         return item["reference"], item["version"]
@@ -38,9 +41,7 @@ def test_oracle_matches_handwritten_expectations(case, request_data, source):
 
 
 def test_oracle_matches_public_lab_example():
-    example = json.loads(
-        (Path(__file__).resolve().parents[1] / "examples/lab.json").read_text(encoding="utf-8")
-    )
+    example = json.loads((ROOT / "examples/lab.json").read_text(encoding="utf-8"))
     by_id = {case["id"]: expected_response(request, source) for case, request, source in CASES}
     assert by_id["before-release"] == example["beforeRelease"]["snapshot"]
     assert by_id["at-release"] == example["atRelease"]["snapshot"]
@@ -52,6 +53,45 @@ def test_oracle_scores_perfectly():
     assert result["leakageCases"] == 0
     assert result["recall"] == 1
     assert result["refusalCorrectness"] == 1
+
+
+def test_oracle_orders_the_final_report_before_its_document():
+    by_id = {case["id"]: expected_response(request, source) for case, request, source in CASES}
+    assert [
+        (item["reference"], item["version"]) for item in by_id["at-final-release"]["evidence"]
+    ] == [
+        ("ImagingStudy/chest-ct", "1"),
+        ("DocumentReference/discharge-summary", "1"),
+        ("DiagnosticReport/chest-ct-report", "2"),
+        ("DocumentReference/chest-ct-report-document", "1"),
+    ]
+
+
+def test_runner_detects_the_final_report_shown_at_discharge():
+    def implementation(request, source):
+        for item in source["history"]:
+            if item["reference"] == "DiagnosticReport/chest-ct-report":
+                item["availableAt"] = item["validTime"]
+        return expected_response(request, source)
+
+    result = run(implementation)
+    assert not result["passed"]
+    assert result["cases"]["at-discharge"]["leakage"]
+    assert result["cases"]["at-discharge"]["recalled"] == 2
+
+
+@pytest.mark.parametrize(
+    "case_id,field",
+    [("follow-up-encounter-only", "encounter"), ("imaging-window-only", "validTime")],
+)
+def test_runner_detects_an_ignored_request_filter(case_id, field):
+    def implementation(request, source):
+        request.pop(field, None)
+        return expected_response(request, source)
+
+    result = run(implementation)
+    assert not result["passed"]
+    assert result["cases"][case_id]["leakage"]
 
 
 def test_runner_detects_use_of_clinical_time_instead_of_availability():
