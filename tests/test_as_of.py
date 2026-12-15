@@ -46,6 +46,21 @@ def test_lab_replay_respects_release_cutoff(lab):
     }
 
 
+def test_evidence_order_does_not_depend_on_source_order(lab):
+    _, released, versions, coverage = lab
+    simultaneous = deepcopy(versions[1])
+    simultaneous["id"] = "another-result"
+    versions.append(simultaneous)
+
+    snapshot = query(released, versions, coverage=coverage)
+    assert [item["reference"] for item in snapshot["evidence"]] == [
+        "ServiceRequest/lab-order",
+        "Observation/another-result",
+        "Observation/lab-result",
+    ]
+    assert query(released, versions[::-1], coverage=coverage) == snapshot
+
+
 def test_publication_can_be_later_than_storage(lab):
     before, released, versions, coverage = lab
     versions[1]["meta"]["lastUpdated"] = "2026-01-01T09:05:00Z"
@@ -72,7 +87,7 @@ def test_correction_cannot_use_earlier_release_time_or_revive_old_version(lab):
     ] == ["ServiceRequest/lab-order"]
     later["validTime"]["end"] = "2026-01-03T00:00:00Z"
     coverage.pop("window")
-    corrected = query(later, versions, coverage=coverage)["evidence"][0]
+    corrected = query(later, versions, coverage=coverage)["evidence"][-1]
     assert corrected["version"] == "corrected"
     assert corrected["availableAt"] == later["asOf"]
 
