@@ -7,20 +7,26 @@
 
 # Clinical State Protocol
 
-A lab collects a sample at 09:00. A software agent makes a decision at 10:00. The lab releases the result at 11:00. When you replay the 10:00 decision, you should see the authorized order, which was already visible. The result stays out. The Clinical State Protocol (CSP) uses [FHIR R5](https://hl7.org/fhir/R5/) resources, such as an `Observation` for a lab result, to reconstruct what the agent could have seen and record what the replay delivered.
+Evaluating a clinical AI agent starts with knowing what information it had when it made a decision. Two agents working with the same patient’s chart may see different information. What each can see depends on the task, when it takes place, and what the agent is allowed to read.
 
-## A result has two clocks
+For example, an agent helping a nurse assess a patient on arrival may have the patient’s symptoms and vital signs. By the time another agent helps write the discharge summary, the chart may also include imaging reports and the care team’s notes.
 
-| Clock | Question it answers | Lab example |
+The Clinical State Protocol (CSP) defines how to capture this **clinical context** for a single decision. A **snapshot** contains the parts of the chart available and permitted for that task, in [FHIR R5](https://hl7.org/fhir/R5/) format. A **receipt** records what the application sent. Researchers can use the two to compare the information agents received across runs.
+
+## What could the agent see at 10:00?
+
+A lab collects a blood sample at 09:00 and releases the result at 11:00. The result describes the patient’s blood at 09:00. If we give it to an agent evaluating the case at 10:00, we give the agent information from the future. Researchers call this **temporal leakage**.
+
+| Question | Answer | Term |
 | --- | --- | --- |
-| Valid time | When did the result apply clinically? | The sample was collected at 09:00. The FHIR `Observation` records this in `effective[x]`, here `effectiveDateTime`. |
-| Availability time | When could the agent see this version in its source channel? | The lab released the result at 11:00. In this example, `issued` records release. The server's `meta.lastUpdated` records when it last updated the version. |
+| When did the measurement apply to the patient? | 09:00, when the lab collected the sample | Valid time |
+| When could the agent first see the result? | 11:00, when the lab released it in this system | Availability time |
 
-The **as-of** cutoff is the decision time. A version whose availability equals the cutoff can qualify.
+To replay a decision, set `asOf` to the time of that decision. At 10:00 the agent can see the order for the test. At 11:00 it can see both the order and the result.
 
 ## Replay the lab in two minutes
 
-A **Request** names the patient, cutoff, and view to return. A **Snapshot** holds the selected evidence. A **Receipt** records the evidence versions and hashes, which are fingerprints of the evidence and delivered bytes.
+The example sends the same **request** twice, changing only `asOf`. Look for `ServiceRequest` (the order) in both snapshots and `Observation` (the result) only in the second. The `/_history/1` suffix in each receipt identifies version 1 of that record.
 
 From the repository root, run the following with [uv](https://docs.astral.sh/uv/) installed. The example uses synthetic data and needs no clinical server or credentials. The local query expects authorized, projected input. The example supplies just the lab order and result, with a coverage record that confirms the history through both cutoffs.
 
@@ -73,11 +79,13 @@ Output from the replay:
   receipt: ServiceRequest/lab-order/_history/1, Observation/lab-result/_history/1
 ~~~
 
-## A strict replay needs proven history
+## What if the history is incomplete?
 
-The cutoff excludes later versions. The protocol also requires permission both at the decision time and at replay time. If the source cannot establish which versions were available, strict replay refuses with `historyUnavailable`. The receipt hashes let you compare the selected evidence and the bytes delivered. The receipt is unsigned and does not authenticate its issuer.
+An empty search today cannot tell us whether the result was still pending or an earlier version is missing. If the source cannot establish what was available, CSP requires the replay to stop with `historyUnavailable`. The [replay guide](docs/replay.md) explains how to check the history and whose permissions apply.
 
-The repository demonstrates these rules with synthetic data. The HAPI FHIR history adapter and Model Context Protocol (MCP) adapter are planned.
+## Try the adapters
+
+The [HAPI FHIR example](tests/test_hapi_integration.py) reads version history from a disposable FHIR R5 server. The [Model Context Protocol (MCP) example](tests/test_mcp_adapter.py) calls a read-only tool with an in-memory chart. Both use synthetic data. See [how to run each example](docs/resolvers.md#run-the-adapter-examples).
 
 ## Continue with the guide you need
 

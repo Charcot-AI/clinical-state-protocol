@@ -1,14 +1,14 @@
-# A replay uses the release clock
+# Which records belong in a replay?
 
-At 10:00, a replay can show the lab order for the sample collected at 09:00. The result belongs to that same sample but was released at 11:00. Its clinical time and its release time answer different questions.
+To replay a decision, reconstruct the part of the chart the agent could read at that time. Then check whether the person requesting the replay can still read it today.
 
-## Valid time places a fact; availability places a version
+## When did the event happen, and when could the agent see it?
 
-**Valid time** is when a fact applies clinically. In [FHIR R5 Observation](https://hl7.org/fhir/R5/observation.html), `effective[x]` is a family of fields for this time. The lab result uses `effectiveDateTime` for collection. A request can limit clinical time with a window whose start is included and whose end is excluded.
+The lab collected the sample at 09:00. That is the **valid time** of the measurement. The [FHIR R5 Observation](https://hl7.org/fhir/R5/observation.html) in the example records it in `effectiveDateTime`, one of the forms of `effective[x]`.
 
-**Availability time** (`availableAt`) is when a specific version became visible through the source channel the agent could use. An Observation's `issued` can establish release when it describes that channel. A resource's [`meta.lastUpdated`](https://hl7.org/fhir/R5/resource.html#Meta) says when the server updated the version. A server can store a result before releasing it.
+The lab released the result at 11:00. That is the **availability time** (`availableAt`) in our example. The lab records release in `issued`. The server records its own update in [`meta.lastUpdated`](https://hl7.org/fhir/R5/resource.html#Meta). The reference query uses the later of the two for a lab result. This assumes `issued` describes release through the system the agent uses.
 
-**As-of** (`asOf`) is the cutoff for availability. A correction that becomes available after the cutoff leaves the original version in place for that replay. A retraction takes effect when it becomes visible.
+Set `asOf` to 10:00 and the replay shows only the order. Set it to 11:00 and the result appears. If the lab corrects the value at noon, the 11:00 replay still shows the original version.
 
 ## Both access policies must allow the evidence
 
