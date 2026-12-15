@@ -1,25 +1,29 @@
-# A replay follows the release time
+# A replay uses the release clock
 
-Start with a synthetic lab order. The order is visible when the sample is collected. The result refers to that sample but reaches the clinical record later.
+At 10:00, a replay can show the lab order for the sample collected at 09:00. The result belongs to that same sample but was released at 11:00. Its clinical time and its release time answer different questions.
 
-| Time (UTC) | Event | What a replay can include |
-| --- | --- | --- |
-| 09:00 | The lab collects the sample. | The order, if authorized. |
-| 10:00 | The agent makes a decision. | The order; the result is still unavailable. |
-| 11:00 | The lab releases the result. | The order and the result, if both are authorized. |
+## Valid time places a fact; availability places a version
 
-## The sample and the result have two clocks
+**Valid time** is when a fact applies clinically. In [FHIR R5 Observation](https://hl7.org/fhir/R5/observation.html), `effective[x]` is a family of fields for this time. The lab result uses `effectiveDateTime` for collection. A request can limit clinical time with a window whose start is included and whose end is excluded.
 
-`validTime` is when a fact applies clinically. For the result, that is the time the lab collected the sample. In the example, the FHIR Observation records it in `effectiveDateTime`.
+**Availability time** (`availableAt`) is when a specific version became visible through the source channel the agent could use. An Observation's `issued` can establish release when it describes that channel. A resource's [`meta.lastUpdated`](https://hl7.org/fhir/R5/resource.html#Meta) says when the server updated the version. A server can store a result before releasing it.
 
-`availableAt` is when that version became visible in the source channel. In this example, the channel uses the Observation's `issued` time as evidence of release. A replay compares availability with `asOf`, the decision cutoff. A result released exactly at the cutoff qualifies on time; it still needs authorization.
+**As-of** (`asOf`) is the cutoff for availability. A correction that becomes available after the cutoff leaves the original version in place for that replay. A retraction takes effect when it becomes visible.
 
-See [FHIR R5 Observation](https://hl7.org/fhir/R5/observation.html) for the underlying clinical fields.
+## Both access policies must allow the evidence
 
-## A missing result needs an explanation
+A **scope** limits what can be read. A [SMART App Launch scope](https://hl7.org/fhir/smart-app-launch/scopes-and-launch-context.html) can, for example, allow a patient’s Observations. [HL7 PurposeOfUse](https://terminology.hl7.org/ValueSet-v3-PurposeOfUse.html) describes why access is requested. `TREAT` means treatment; the policy still has to allow it.
 
-At the decision cutoff, the expected snapshot has the order. At release, it has the order and the result. Finding a result in today's chart cannot establish that it was visible earlier.
+The policy for the original decision and the policy for the current requester must both allow the evidence. A current revocation blocks delivery. Policy can also use [FHIR Consent](https://hl7.org/fhir/R5/consent.html) and [FHIR Security Labels](https://hl7.org/fhir/R5/security-labels.html). A Security Label in `meta.security` marks how a resource should be handled. An unrecognized label blocks delivery of that item.
 
-A strict replay would need source evidence that the requested history is complete for the authorized channel and time range. If the source cannot prove coverage or changes between pages, the planned resolver returns `historyUnavailable` instead of filling the gap with current data.
+The snapshot and receipt must also keep excluded evidence out of identifiers and counts.
 
-Read the [contract overview](contract.md) for what the caller requests and what the receipt records.
+A **projection** is a versioned rule for the view returned after authorization. A status-only view can keep an Observation's status and leave out its numeric value. The request identifies a projection; it does not change the caller's permissions. The synthetic projection declares `deidentification: "none"`, meaning it applies no de-identification.
+
+## Missing history requires a refusal
+
+**Coverage** is evidence that the source can reconstruct versions, releases, and deletions for the requested scope through a fixed source cut. A versioned coverage manifest describes that boundary. A paginated source must be able to show that the same cut holds across pages.
+
+With coverage, the lab result's absence at 10:00 is meaningful. If history is missing or version order cannot be established, strict replay returns `historyUnavailable`. It does not return a partial snapshot or substitute today's chart.
+
+See the [contract](contract.md) for the field names used to express these rules.
