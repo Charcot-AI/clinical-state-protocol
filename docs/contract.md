@@ -1,6 +1,12 @@
-# Three JSON objects carry a replay
+# Four JSON objects carry the protocol
 
 The JSON Schemas are the contract. The envelopes are neutral: an **item** is one version of anything a caller can read, such as a clinical record, a wiki page, or a note in an agent's memory. A **profile** maps one domain onto the envelope; the [FHIR R5 profile](#the-fhir-r5-profile-fills-the-envelope) is the first. At the root of each object, `version` is `"0.2.0"` and `asOf` is a date-time. Every date-time carries seconds and a timezone. Paths with `[]` describe fields on each array entry. A nested requirement applies when its parent is present.
+
+## Two clocks decide what a Snapshot holds
+
+A lab collects a sample at 09:00 and releases the result at 11:00. The **valid time** (`validTime`) is 09:00, when the measurement applies. The **availability time** (`availableAt`) is 11:00, when a caller could first read it. The cutoff `asOf` is compared with `availableAt` only: a query at 10:00 returns the order and not the result, and a query at 11:00 returns both. If the lab corrects the value at noon, the query at 11:00 still returns the first version.
+
+The absence of the result at 10:00 means something only when the source can show that its history is complete. A source declares that as its **coverage**: the `cut` through which it can reconstruct versions, releases, and withdrawals. When the coverage does not reach the request, the query refuses with `historyUnavailable`. It never returns a partial Snapshot or the state of today.
 
 ## The Request sets the cutoff and the view
 
@@ -102,7 +108,9 @@ The [FHIR profile](../src/csp/fhir.py) sets `Snapshot.profile` to `http://hl7.or
 
 The profile lifts each [FHIR Attachment](https://hl7.org/fhir/R5/datatypes.html#Attachment) with inline `data` out of `DocumentReference.content[].attachment` and `DiagnosticReport.presentedForm[]`. The item gets one descriptor per file: `mediaType` from `contentType`, or `application/octet-stream` when it is absent, `size` as the number of decoded bytes, and `digest` as their SHA-256. The `content` keeps the rest of the Attachment and drops `data`. An Attachment that only points to a `url` stays in `content` and gets no descriptor. A projection that leaves the element out leaves its files out. The profile's sources serve any file they hold by its digest; the read decides whether the caller gets it.
 
-The profile's sources apply SMART scopes, security labels, and the requested projection before the core sees an item. A source that holds projections refuses an `id` or `version` it does not hold, so the Receipt names the rule that was applied.
+The profile's sources apply permissions and the requested projection before the core sees an item. Two policies must both allow a resource: the historical one, which lists the resource types each [purpose of use](https://terminology.hl7.org/ValueSet-v3-PurposeOfUse.html) could read at the time of the decision, and the current one, the [SMART scopes](https://hl7.org/fhir/smart-app-launch/scopes-and-launch-context.html) and claims of whoever asks now. A resource with a [security label](https://hl7.org/fhir/R5/security-labels.html) in `meta.security` that the caller's claims do not allow is left out. What is left out leaves no trace: no identifier, no count, and no different refusal.
+
+A **projection** is a versioned list of the fields to keep after authorization. It does not change what the caller may read. A source that holds projections refuses an `id` or `version` it does not hold, so the Receipt names the rule that was applied.
 
 ## The Turn links what was received to what was produced
 

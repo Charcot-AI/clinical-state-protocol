@@ -1,26 +1,17 @@
 import json
 from hashlib import sha256
-from pathlib import Path
 
 import pytest
-from jsonschema import Draft202012Validator
 
+from conformance.runner import ROOT, validator
 from csp import Source, query
 
-ROOT = Path(__file__).resolve().parents[1]
 DELIVERY = {"mediaType": "application/json", "stage": "response-body", "truncated": False}
-
-
-def read_json(path):
-    return json.loads((ROOT / path).read_text(encoding="utf-8"))
 
 
 @pytest.fixture(params=["request", "snapshot", "receipt"])
 def contract(request):
-    part = request.param
-    schema = read_json(f"schemas/{part}.schema.json")
-    Draft202012Validator.check_schema(schema)
-    return part, Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
+    return request.param, validator(request.param)
 
 
 def lab_cases():
@@ -38,24 +29,24 @@ def lab_cases():
 
 
 def test_lab_examples_match_contract(contract):
-    part, validator = contract
+    part, schema = contract
     for case in lab_cases().values():
-        validator.validate(case[part])
+        schema.validate(case[part])
 
 
 def test_request_needs_no_member_but_rejects_an_unknown_one():
-    validator = Draft202012Validator(read_json("schemas/request.schema.json"))
+    request = validator("request")
 
-    assert validator.is_valid({})
-    assert not validator.is_valid({"type": ["page"]})
+    assert request.is_valid({})
+    assert not request.is_valid({"type": ["page"]})
 
 
 def test_item_needs_only_identity_and_availability_and_accepts_extra_members():
-    validator = Draft202012Validator(read_json("schemas/snapshot.schema.json"))
+    snapshot = validator("snapshot")
     item = {"reference": "files/ward-map", "version": "1", "availableAt": "2025-11-20T12:00:00Z"}
 
     def valid(item):
-        return validator.is_valid(
+        return snapshot.is_valid(
             {"version": "0.2.0", "asOf": item.get("availableAt"), "items": [item]}
         )
 

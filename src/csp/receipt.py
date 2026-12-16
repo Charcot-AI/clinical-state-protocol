@@ -4,7 +4,7 @@ import json
 from copy import deepcopy
 from hashlib import sha256
 
-from csp.core import VERSION, current_instant, instant
+from csp.core import VERSION, current_instant, instant, present
 
 CANONICALIZATION = "csp-jcs-v1"
 _HASHED = ("content", "attachments")
@@ -106,8 +106,8 @@ def build_receipt(
         ],
         "delivery": delivery,
     }
-    # A receipt states only what exists: an undeclared member is left out.
-    return {key: value for key, value in receipt.items() if value is not None}
+    # An undeclared member is left out.
+    return present(receipt)
 
 
 def turn_digest(turn_json: str | bytes) -> str:
@@ -116,11 +116,8 @@ def turn_digest(turn_json: str | bytes) -> str:
 
 
 def turn(receipts, output, *, read=None, producer=None, now=None):
-    """Return the Turn that links the Snapshots received to the items produced, and its digest.
-
-    `read` holds, for each receipt, the digests of the attachments actually read.
-    `now` is when the output was produced, by default the current instant.
-    """
+    """Return the Turn that links the Snapshots received to the items produced, and its digest."""
+    # `read` holds, for each receipt, the digests of the attachments actually read.
     read = [()] * len(receipts) if read is None else read
     if len(read) != len(receipts):
         raise ValueError("Expected one list of read digests per receipt")
@@ -128,6 +125,7 @@ def turn(receipts, output, *, read=None, producer=None, now=None):
     output = deepcopy(list(output))
     if any(key in item for item in output for key in _ASSIGNED):
         raise ValueError("An output item has no reference, version or availableAt")
+    # `now` is when the output was produced, by default the current instant.
     produced_at = now or current_instant()
     # The same rule as every other instant: seconds and a timezone.
     instant(produced_at)
@@ -138,7 +136,7 @@ def turn(receipts, output, *, read=None, producer=None, now=None):
         "producer": producer,
         "producedAt": produced_at,
     }
-    record = {key: value for key, value in record.items() if value is not None}
+    record = present(record)
     return record, turn_digest(json.dumps(record))
 
 

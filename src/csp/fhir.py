@@ -6,7 +6,7 @@ from datetime import timezone
 from email.utils import parsedate_to_datetime
 from hashlib import sha256
 
-from csp.core import HistoryUnavailable, check_coverage, instant
+from csp.core import HistoryUnavailable, check_coverage, instant, present
 
 PROFILE = "http://hl7.org/fhir/R5"
 
@@ -134,7 +134,7 @@ def to_item(resource):
         "attachments": descriptors or None,
         "withdrawn": withdrawn or None,
     }
-    return {key: value for key, value in item.items() if value is not None}
+    return present(item)
 
 
 def label(resource):
@@ -162,10 +162,8 @@ def _model(producer):
 
 
 def to_provenance(turn, targets):
-    """Convert a Turn into an R5 Provenance about the resources its output was saved as.
-
-    `targets` are the references the source assigned to the saved output.
-    """
+    """Convert a Turn into an R5 Provenance about the resources its output was saved as."""
+    # `targets` are the references the source assigned to the saved output.
     targets = list(targets)
     if not targets:
         raise ValueError("A Provenance needs the reference of at least one saved output")
@@ -216,10 +214,8 @@ def _about(patient, resources):
 
 
 def authorize(resources, request, *, scopes, claims=None, historical_types_by_purpose=None):
-    """Keep the resources allowed by both the historical policy and the current grant.
-
-    The rest is left out silently, so a response never reveals that it exists.
-    """
+    """Keep the resources allowed by both the historical policy and the current grant."""
+    # The rest is left out silently, so a response never reveals that it exists.
     claims = claims or {}
     purpose = (request.get("purposeOfUse") or {}).get("code")
     if "purposes" in claims and purpose not in claims["purposes"]:
@@ -281,7 +277,7 @@ class Records:
         declaration = {"coverage": coverage, "policy": self._policy, "profile": PROFILE}
         if projection is not None:
             declaration["projection"] = {"id": projection["id"], "version": projection["version"]}
-        return items, {key: value for key, value in declaration.items() if value is not None}
+        return items, present(declaration)
 
     def _held(self):
         return self._resources

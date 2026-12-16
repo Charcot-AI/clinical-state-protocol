@@ -2,13 +2,13 @@ import re
 import subprocess
 import sys
 from hashlib import sha256
-from pathlib import Path
 
 import pytest
 
+from conformance.runner import ROOT
 from csp import HistoryUnavailable, NotFound, query, read
 
-SRC = Path(__file__).resolve().parents[1] / "src"
+SRC = ROOT / "src"
 PAGE = {"reference": "wiki/sepsis-pathway", "version": "1", "availableAt": "2025-11-03T12:00:00Z"}
 
 
