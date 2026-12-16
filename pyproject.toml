@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "clinical-state-protocol"
+name = "clinical-state"
 version = "0.2.0"
 description = "An open protocol for the clinical state an AI agent could see at a point in time."
 readme = "README.md"
@@ -33,7 +33,7 @@ Changelog = "https://github.com/Charcot-AI/clinical-state-protocol/blob/main/CHA
 
 [dependency-groups]
 dev = [
-    "clinical-state-protocol[fhir-server,mcp]",
+    "clinical-state[fhir-server,mcp]",
     "jsonschema[format]>=4.23,<5",
     "pytest>=8.3,<9",
     "ruff>=0.17.7",

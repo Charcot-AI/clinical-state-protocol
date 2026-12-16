@@ -1,12 +1,12 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "clinical-state-protocol",
+#     "clinical-state",
 #     "openai>=2.0",
 # ]
 #
 # [tool.uv.sources]
-# clinical-state-protocol = { path = "..", editable = true }
+# clinical-state = { path = "..", editable = true }
 # ///
 """Any OpenAI-compatible endpoint: the Snapshot becomes one user message."""
 
