@@ -1,3 +1,5 @@
+"""Scorer: run a callable on every conformance case and compare it with the oracle."""
+
 import argparse
 import json
 from base64 import b64encode
@@ -13,8 +15,10 @@ ROOT = Path(__file__).resolve().parents[1]
 CASES = ROOT / "conformance" / "cases"
 
 
-def _validator(name):
+def validator(name):
+    """Return the validator of one contract schema, with its formats checked."""
     schema = json.loads((ROOT / "schemas" / f"{name}.schema.json").read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
     return Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
 
 
@@ -133,8 +137,8 @@ def _compare_items(actual, expected):
 
 def run(implementation):
     """Score a callable accepting (request, source) and returning a JSON object."""
-    request_schema = _validator("request")
-    snapshot_schema = _validator("snapshot")
+    request_schema = validator("request")
+    snapshot_schema = validator("snapshot")
     results = {}
     for case, request, source, _ in load_cases():
         case_id = case["id"]
@@ -153,7 +157,7 @@ def run(implementation):
         results[case_id] = result
         try:
             actual = implementation(deepcopy(request), deepcopy(source))
-        # An adapter crash fails this case without exposing its exception.
+        # A crash fails this case without exposing its exception.
         except Exception:  # noqa: BLE001, S112
             continue
         actual_refusal = actual == REFUSAL

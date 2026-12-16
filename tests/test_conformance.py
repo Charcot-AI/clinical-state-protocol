@@ -1,18 +1,16 @@
 import json
 from base64 import b64decode
-from pathlib import Path
 
 import pytest
 
 from conformance.oracle import REFUSAL, expected_response
-from conformance.runner import identity, load_cases, load_corpora, run
+from conformance.runner import ROOT, identity, load_cases, load_corpora, run
 from conformance.second.resolver import fetch, replay
 from csp import HistoryUnavailable, NotFound, Source, query, read
 from csp.fhir import to_item
 from csp.mcp import READ_TOOL_NAME
 from tests.mcp_client import call_tool
 
-ROOT = Path(__file__).resolve().parents[1]
 CASES = list(load_cases())
 BY_ID = {case["id"]: expected_response(request, source) for case, request, source, _ in CASES}
 

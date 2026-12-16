@@ -47,6 +47,11 @@ def current_instant():
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def present(members):
+    """Drop the members that are None: an object states only what exists."""
+    return {key: value for key, value in members.items() if value is not None}
+
+
 def _window(value):
     start, end = instant(value["start"]), instant(value["end"])
     if start >= end:
