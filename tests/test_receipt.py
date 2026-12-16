@@ -104,6 +104,12 @@ def test_bytes_digest_tracks_delivery_independently_of_the_snapshot():
     assert second["delivery"]["truncated"] is True
 
 
+def test_zero_delivered_bytes_still_get_a_digest():
+    snapshot_json = json.dumps(LAB_CASES["atRelease"]["snapshot"])
+
+    assert build_receipt(snapshot_json, b"")["bytesDigest"] == sha256(b"").hexdigest()
+
+
 def test_canonicalization_uses_utf16_order_and_preserves_exponent_tokens():
     original = r'{"\ue000":2.00E+0,"\ud83d\ude00":"\u000f/","values":[-0,"2.00",true,null]}'
     expected = '{"values":[0,"2.00",true,null],"😀":"\\u000f/","\ue000":2.00E+0}'

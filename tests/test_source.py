@@ -25,6 +25,36 @@ def source_with_file(tmp_path, **settings):
     return source
 
 
+def test_return_to_earlier_content_and_a_corrected_time_are_new_versions():
+    source = csp.Source()
+    for hour, value in (("09", "5.1"), ("10", "6.1"), ("11", "5.1")):
+        source.add("results/potassium", text=value, available_at=f"2026-01-01T{hour}:00:00Z")
+    source.add("notes/visit", text="Seen.", valid_time="2026-01-01T08:00:00Z", available_at=NOON)
+    source.add(
+        "notes/visit",
+        text="Seen.",
+        valid_time="2026-01-01T09:00:00Z",
+        available_at=NOON[:-2] + "1Z",
+    )
+
+    items = {
+        i["reference"]: i for i in csp.query({"asOf": "2026-01-02T00:00:00Z"}, source)[0]["items"]
+    }
+
+    assert items["results/potassium"]["content"] == "5.1"
+    assert items["notes/visit"]["validTime"] == "2026-01-01T09:00:00Z"
+    assert len(source.items) == 5
+
+
+def test_editing_the_object_given_to_add_does_not_rewrite_the_version():
+    source = csp.Source()
+    content = {"value": 6.1}
+    source.add("results/potassium", content=content, available_at=NOON)
+    content["value"] = 3.0
+
+    assert csp.query({"asOf": NOON}, source)[0]["items"][0]["content"] == {"value": 6.1}
+
+
 def test_reference_alone_is_enough_to_add_and_query():
     source = csp.Source()
     source.add("notes/admission", text="Chest pain for two hours.")

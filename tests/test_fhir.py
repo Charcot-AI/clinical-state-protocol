@@ -157,6 +157,34 @@ def test_patient_grant_ignores_the_deletion_of_a_record_it_does_not_cover(result
     assert references(snapshot) == ["Observation/lab-result"]
 
 
+def test_record_corrected_to_another_patient_leaves_the_first_patient(result):
+    moved = deepcopy(result)
+    moved["subject"] = {"reference": "Patient/other"}
+    moved["meta"] = {"versionId": "2", "lastUpdated": "2026-01-02T10:00:00Z"}
+    moved["issued"] = "2026-01-02T10:00:00Z"
+    grant = {"scopes": ["patient/*.rs"], "claims": {"patient": "Patient/example"}}
+
+    snapshot, _ = query(observations(), Records([result, moved], COVERAGE, **grant))
+
+    assert references(snapshot) == []
+
+
+def test_editing_a_snapshot_does_not_rewrite_the_history(result):
+    source = Records([result], COVERAGE, scopes=["patient/*.rs"])
+    snapshot, receipt = query(observations(), source)
+
+    snapshot["items"][0]["content"]["subject"]["reference"] = "Patient/edited"
+
+    assert query(observations(), source)[1]["snapshotDigest"] == receipt["snapshotDigest"]
+
+
+def test_source_without_projections_refuses_a_projection(result):
+    source = Records([result], COVERAGE, scopes=["patient/*.rs"])
+
+    with pytest.raises(ValueError, match="Unknown projection"):
+        query(observations({**REQUEST, "projection": {"id": "status", "version": "2"}}), source)
+
+
 def test_receipt_names_the_projection_the_source_applied(result):
     held = {"status": {"version": "2", "fields": ["resourceType", "id", "status"]}}
     source = Records([result], COVERAGE, projections=held, scopes=["patient/*.rs"])

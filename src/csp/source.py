@@ -7,7 +7,6 @@ from mimetypes import MimeTypes
 from pathlib import Path
 
 from csp.core import VERSION, current_instant, instant, present
-from csp.receipt import item_digest
 
 # The built-in table only, so a media type does not depend on the machine.
 MEDIA_TYPES = MimeTypes()
@@ -92,7 +91,8 @@ class Source:
             "validTime": valid_time,
             # Without a declared instant, the version became readable when it was added.
             "availableAt": available_at or self._clock(),
-            "content": content if text is None else text,
+            # A copy, so a caller that edits its object does not rewrite the version.
+            "content": deepcopy(content) if text is None else text,
         }
         instant(item["availableAt"])
         if file is not None:
@@ -102,8 +102,10 @@ class Source:
             item["attachments"] = [{"mediaType": media_type, "size": len(data), "digest": digest}]
             self._files[digest] = data
         item = present(item)
-        # Without a declared version, equal content and files are the same version.
-        item["version"] = version or item_digest(item)
+        # Without a declared version, the whole item names it: a correction of a time or
+        # a return to earlier content is a new version, and the same item twice is one.
+        whole = json.dumps(item, sort_keys=True).encode("utf-8")
+        item["version"] = version or sha256(whole).hexdigest()
         for held in self.items:
             if (held["reference"], held["version"]) == (reference, item["version"]):
                 return held

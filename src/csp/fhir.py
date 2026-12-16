@@ -2,6 +2,7 @@
 
 import re
 from base64 import b64decode
+from copy import deepcopy
 from datetime import timezone
 from email.utils import parsedate_to_datetime
 from hashlib import sha256
@@ -203,13 +204,13 @@ def _labels_allowed(resource, allowed):
 
 
 def _about(patient, resources):
-    """Yield the resources of one patient, with the deletions of those same records."""
+    """Yield every version of the records that were ever about one patient."""
     items = [to_item(resource) for resource in resources]
     own = {item["reference"] for item in items if item.get("subject") == patient}
     for resource, item in zip(resources, items):
-        # A deletion names no subject, so it is tied to the patient by the record it deletes.
-        deletes_own = item.get("withdrawn") and "subject" not in item and item["reference"] in own
-        if item.get("subject") == patient or deletes_own:
+        # A deletion names no subject, and a correction may name another patient. Both
+        # must reach the selection, or the version they replace would stay the latest.
+        if item["reference"] in own:
             yield resource
 
 
@@ -256,8 +257,8 @@ class Records:
         """Return the readable, projected item versions and what the source declares."""
         projection = request.get("projection")
         fields = None
-        if self._projections is not None:
-            held = self._projections.get((projection or {}).get("id"))
+        if self._projections is not None or projection is not None:
+            held = (self._projections or {}).get((projection or {}).get("id"))
             # The receipt names the rule applied, so a version not held is refused, not echoed.
             if held is None or held["version"] != projection["version"]:
                 raise ValueError("Unknown projection")
@@ -266,7 +267,8 @@ class Records:
         if "types" in request:
             # A type outside the request must not decide whether the request is answered.
             resources = [r for r in resources if r["resourceType"] in request["types"]]
-        items = [to_item(resource) for resource in authorize(resources, request, **self._grant)]
+        # Copies, so a caller that edits a Snapshot does not rewrite the history.
+        items = deepcopy([to_item(r) for r in authorize(resources, request, **self._grant)])
         if fields is not None:
             for item in items:
                 # The envelope is read before the cut, so a projection cannot hide a time.

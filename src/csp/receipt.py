@@ -94,7 +94,8 @@ def build_receipt(
         "coverage": coverage,
         "canonicalization": CANONICALIZATION,
         "snapshotDigest": _digest(snapshot),
-        "bytesDigest": delivered_bytes and sha256(delivered_bytes).hexdigest(),
+        # Zero bytes delivered is still a delivery.
+        "bytesDigest": None if delivered_bytes is None else sha256(delivered_bytes).hexdigest(),
         "items": [
             {
                 "reference": item["reference"],
