@@ -154,13 +154,27 @@ def test_provenance_names_the_model_the_inputs_and_the_saved_output():
     ]
 
 
-@pytest.mark.parametrize("producer", [None, "nurse-agent", {"model": "example-model"}])
+def test_turn_keeps_its_output_when_the_caller_saves_the_items():
+    note = dict(NOTE)
+
+    turn, digest = csp.turn([RECEIPT], iter([note]), now=NOW)
+    note["reference"] = "notes/7"
+
+    assert turn["output"] == [NOTE]
+    assert digest == second_digest(json.dumps(turn))
+
+
+@pytest.mark.parametrize(
+    "producer",
+    [None, "nurse-agent", {"model": "example-model"}, {"model": {"id": "", "version": ""}}],
+)
 def test_provenance_accepts_any_producer(producer):
     turn, _ = csp.turn([], [NOTE], producer=producer, now=NOW)
 
     provenance = to_provenance(turn, ["DocumentReference/7"])
 
     assert provenance["agent"][0]["who"] == {"reference": "#model"}
+    assert provenance["contained"][0].keys() == {"resourceType", "id", "type"}
     assert "entity" not in provenance
 
 
@@ -168,7 +182,7 @@ def test_provenance_needs_a_saved_output():
     turn, _ = csp.turn([RECEIPT], [NOTE], now=NOW)
 
     with pytest.raises(ValueError):
-        to_provenance(turn, [])
+        to_provenance(turn, iter([]))
 
 
 def test_label_marks_a_resource_once_and_keeps_its_other_labels():

@@ -122,9 +122,9 @@ def _model(producer):
     model = producer.get("model") if isinstance(producer, dict) else None
     model = model if isinstance(model, dict) else {}
     device = {"resourceType": "Device", "id": "model", "type": [_AI_DEVICE]}
-    if isinstance(model.get("id"), str):
+    if isinstance(model.get("id"), str) and model["id"]:
         device["name"] = [{"value": model["id"], "type": "user-friendly-name"}]
-    if isinstance(model.get("version"), str):
+    if isinstance(model.get("version"), str) and model["version"]:
         device["version"] = [{"value": model["version"]}]
     return device
 
@@ -134,6 +134,7 @@ def to_provenance(turn, targets):
 
     `targets` are the references the source assigned to the saved output.
     """
+    targets = list(targets)
     if not targets:
         raise ValueError("A Provenance needs the reference of at least one saved output")
     entities = []
