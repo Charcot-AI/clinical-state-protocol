@@ -100,9 +100,15 @@ def _labels_allowed(resource, allowed):
     )
 
 
-def _about(item, patient):
-    # A deletion names no subject; it only withdraws, so it shows nothing of its own.
-    return item.get("subject", None if item.get("withdrawn") else "") in (patient, None)
+def _about(patient, resources):
+    """Yield the resources of one patient, with the deletions of those same records."""
+    items = [to_item(resource) for resource in resources]
+    own = {item["reference"] for item in items if item.get("subject") == patient}
+    for resource, item in zip(resources, items):
+        # A deletion names no subject, so it is tied to the patient by the record it deletes.
+        deletes_own = item.get("withdrawn") and "subject" not in item and item["reference"] in own
+        if item.get("subject") == patient or deletes_own:
+            yield resource
 
 
 def authorize(resources, request, *, scopes, claims=None, historical_types_by_purpose=None):
@@ -122,12 +128,13 @@ def authorize(resources, request, *, scopes, claims=None, historical_types_by_pu
     if historical_types_by_purpose is not None:
         historical = set(historical_types_by_purpose.get(purpose, ()))
     labels = set(claims.get("allowed_security_labels", ()))
+    if patient is not None:
+        resources = _about(patient, resources)
     return [
         resource
         for resource in resources
         if ("*" in current or resource["resourceType"] in current)
         and (historical is None or resource["resourceType"] in historical)
-        and (patient is None or _about(to_item(resource), patient))
         and _labels_allowed(resource, labels)
     ]
 

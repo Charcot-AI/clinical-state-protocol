@@ -146,6 +146,16 @@ def test_unreleased_result_does_not_refuse_a_request_for_other_types(result):
         query(observations(), source)
 
 
+def test_patient_grant_ignores_the_deletion_of_a_record_it_does_not_cover(result):
+    stray = {"resourceType": "Observation", "id": "other", "status": "entered-in-error"}
+    stray["meta"] = {"versionId": "2"}
+    grant = {"scopes": ["patient/*.rs"], "claims": {"patient": "Patient/example"}}
+
+    snapshot, _ = query(observations(), Records([result, stray], COVERAGE, **grant))
+
+    assert references(snapshot) == ["Observation/lab-result"]
+
+
 def test_document_without_a_period_is_placed_by_its_date(imaging):
     summary = imaging["DocumentReference/discharge-summary", "1"]
     assert "period" not in summary
