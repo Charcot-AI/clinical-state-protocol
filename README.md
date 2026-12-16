@@ -28,7 +28,7 @@ To replay a decision, set `asOf` to the time of that decision. At 10:00 the agen
 
 The example sends the same **request** twice, changing only `asOf`. Look for `ServiceRequest` (the order) in both snapshots and `Observation` (the result) only in the second. The `/_history/1` suffix in each receipt identifies version 1 of that record.
 
-From the repository root, run the following with [uv](https://docs.astral.sh/uv/) installed. The example uses synthetic data and needs no clinical server or credentials. The local query expects authorized, projected input. The example supplies just the lab order and result, with a coverage record that confirms the history through both cutoffs.
+From the repository root, run the following with [uv](https://docs.astral.sh/uv/) installed. The example uses synthetic data and needs no clinical server or credentials. A **source** hands the query the item versions the caller may read and declares how far its history goes. Here the source holds just the lab order and result, with a coverage that confirms the history through both cutoffs.
 
 ~~~sh
 uv sync
@@ -36,36 +36,23 @@ PYTHONPATH=src uv run python - <<'PY'
 import json
 from pathlib import Path
 
-from csp.core.as_of import query
-from csp.core.receipt import build_receipt
+from csp import query
 
 lab = json.loads(Path("examples/lab.json").read_text())
 released = lab["atRelease"]
-versions = []
-for item in released["snapshot"]["evidence"]:
-    resource = item["resource"]
-    resource["meta"]["lastUpdated"] = item["availableAt"]
-    if resource["resourceType"] == "ServiceRequest":
-        resource["occurrenceDateTime"] = item["validTime"]
-    versions.append(resource)
 
-metadata = released["receipt"]
-coverage = {**metadata["coverage"], "patient": released["request"]["patient"]}
+
+class Chart:
+    def history(self, request):
+        return released["snapshot"]["items"], {"coverage": released["receipt"]["coverage"]}
+
+
 for name in ("beforeRelease", "atRelease"):
     request = lab[name]["request"]
-    snapshot = query(request, versions, coverage=coverage)
-    payload = json.dumps(snapshot).encode("utf-8")
-    receipt = build_receipt(
-        payload,
-        payload,
-        policy=metadata["policy"],
-        projection=metadata["projection"],
-        coverage=metadata["coverage"],
-        delivery=metadata["delivery"],
-    )
-    print(request["asOf"], ", ".join(item["reference"] for item in snapshot["evidence"]))
+    snapshot, receipt = query(request, Chart())
+    print(request["asOf"], ", ".join(item["reference"] for item in snapshot["items"]))
     print("  receipt:", ", ".join(
-        f'{item["reference"]}/_history/{item["version"]}' for item in receipt["artifacts"]
+        f'{item["reference"]}/_history/{item["version"]}' for item in receipt["items"]
     ))
 PY
 ~~~
@@ -85,7 +72,7 @@ An empty search today cannot tell us whether the result was still pending or an 
 
 ## Try the adapters
 
-The [HAPI FHIR example](tests/test_hapi_integration.py) reads version history from a disposable FHIR R5 server. The [Model Context Protocol (MCP) example](tests/test_mcp_adapter.py) calls a read-only tool with an in-memory chart. Both use synthetic data. See [how to run each example](docs/resolvers.md#run-the-adapter-examples).
+The [FHIR server example](tests/test_fhir_integration.py) reads version history from a disposable FHIR R5 server. The [Model Context Protocol (MCP) example](tests/test_mcp.py) calls a read-only tool with an in-memory chart. Both use synthetic data. See [how to run each example](docs/resolvers.md#run-the-adapter-examples).
 
 ## Continue with the guide you need
 

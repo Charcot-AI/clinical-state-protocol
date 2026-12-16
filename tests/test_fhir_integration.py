@@ -7,11 +7,9 @@ from email.utils import parsedate_to_datetime
 import httpx
 import pytest
 
-from csp.core.as_of import query
-from csp.stores.fhir import HapiHistoryStore
-from tests import test_as_of
-
-lab = test_as_of.lab
+from csp import query
+from csp.fhir import Records, Server
+from tests.test_fhir import PURPOSE, resources
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("CSP_RUN_HAPI_INTEGRATION") != "1" and not os.environ.get("HAPI_FHIR_BASE_URL"),
@@ -69,10 +67,10 @@ def seed(client, resource):
     return response.json()
 
 
-def test_hapi_lab_replay_matches_fixture_resolver(hapi_url, lab):
-    before, released, (order, result), coverage = lab
+def test_server_replay_matches_the_same_versions_held_in_memory(hapi_url):
+    lab = resources("lab")
+    order, result = lab["ServiceRequest/lab-order", "1"], lab["Observation/lab-result", "1"]
     with httpx.Client(base_url=hapi_url, headers={"Accept": "application/fhir+json"}) as client:
-        store = HapiHistoryStore(hapi_url, client=client, page_size=1)
         wait_for_clock(client)
         for kind in ("Patient", "ServiceRequest", "Observation"):
             response = client.get(f"{kind}/_history")
@@ -93,16 +91,22 @@ def test_hapi_lab_replay_matches_fixture_resolver(hapi_url, lab):
             "start": (clinical_time - timedelta(seconds=1)).isoformat(),
             "end": (release + timedelta(seconds=1)).isoformat(),
         }
-        coverage = {key: value for key, value in coverage.items() if key != "source"}
-        coverage.update(cut=server_cut.isoformat(), window=window)
+        coverage = {"cut": server_cut.isoformat(), "subject": "Patient/example", "window": window}
+        grant = {"scopes": ["patient/*.rs"]}
+        server = Server(hapi_url, coverage, client=client, page_size=1, **grant)
 
-        for request, cutoff, expected in (
-            (before, first_cut, ["ServiceRequest/lab-order"]),
-            (released, release, ["ServiceRequest/lab-order", "Observation/lab-result"]),
+        for cutoff, expected in (
+            (first_cut, ["ServiceRequest/lab-order"]),
+            (release, ["ServiceRequest/lab-order", "Observation/lab-result"]),
         ):
-            request = {**request, "asOf": cutoff.isoformat(), "validTime": window}
-            snapshot = store.query(request, coverage=coverage)
-            assert snapshot == query(
-                request, versions, coverage={**coverage, "source": "Synthetic seeded history"}
-            )
-            assert [item["reference"] for item in snapshot["evidence"]] == expected
+            request = {
+                "asOf": cutoff.isoformat(),
+                "subject": "Patient/example",
+                "types": ["ServiceRequest", "Observation"],
+                "validTime": window,
+                "purposeOfUse": PURPOSE,
+            }
+            snapshot, receipt = query(request, server)
+            held, _ = query(request, Records(versions, receipt["coverage"], **grant))
+            assert snapshot == held
+            assert [item["reference"] for item in snapshot["items"]] == expected

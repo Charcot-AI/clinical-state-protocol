@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Receipt",
-  "description": "Describes the authorized projection and delivered bytes. Validation checks the shape, not the integrity or authorization of the delivery.",
+  "description": "Describes the snapshot and, when there is one, the delivery. Validation checks the shape, not the integrity or authorization of the delivery.",
   "type": "object",
   "properties": {
     "version": {
-      "const": "0.1.0"
+      "const": "0.2.0"
     },
     "asOf": {
       "type": "string",
@@ -27,7 +27,7 @@
         "historical",
         "current"
       ],
-      "additionalProperties": false
+      "description": "Versions of the permission rules the source applied."
     },
     "projection": {
       "type": "object",
@@ -45,11 +45,16 @@
         "id",
         "version"
       ],
-      "additionalProperties": false
+      "description": "Projection the source applied."
     },
     "coverage": {
       "type": "object",
       "properties": {
+        "cut": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Instant through which the source declares its history complete."
+        },
         "source": {
           "type": "string",
           "minLength": 1
@@ -58,9 +63,22 @@
           "type": "string",
           "minLength": 1
         },
-        "cut": {
+        "manifestVersion": {
           "type": "string",
           "minLength": 1
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
         },
         "window": {
           "type": "object",
@@ -79,45 +97,27 @@
             "end"
           ],
           "additionalProperties": false
-        },
-        "resourceTypes": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "uniqueItems": true
-        },
-        "manifestVersion": {
-          "type": "string",
-          "minLength": 1
         }
       },
       "required": [
-        "source",
-        "channel",
-        "cut",
-        "window",
-        "resourceTypes",
-        "manifestVersion"
+        "cut"
       ],
-      "additionalProperties": false
+      "description": "What the source declares about its history. Optional members limit the declaration."
     },
     "canonicalization": {
-      "const": "fhir-jcs-v1"
+      "const": "csp-jcs-v1"
     },
-    "evidenceDigest": {
-      "description": "SHA-256 of the canonical authorized projection before transport truncation.",
+    "snapshotDigest": {
       "type": "string",
-      "pattern": "^[0-9a-f]{64}$"
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the canonical snapshot before transport truncation."
     },
     "bytesDigest": {
-      "description": "SHA-256 of the exact payload at the declared delivery stage.",
       "type": "string",
-      "pattern": "^[0-9a-f]{64}$"
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the exact payload at the declared delivery stage."
     },
-    "artifacts": {
+    "items": {
       "type": "array",
       "items": {
         "type": "object",
@@ -132,15 +132,15 @@
           },
           "digest": {
             "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "SHA-256 of the canonical content and attachments of the version."
           }
         },
         "required": [
           "reference",
           "version",
           "digest"
-        ],
-        "additionalProperties": false
+        ]
       }
     },
     "delivery": {
@@ -162,21 +162,14 @@
         "mediaType",
         "stage",
         "truncated"
-      ],
-      "additionalProperties": false
+      ]
     }
   },
   "required": [
     "version",
     "asOf",
-    "policy",
-    "projection",
-    "coverage",
     "canonicalization",
-    "evidenceDigest",
-    "bytesDigest",
-    "artifacts",
-    "delivery"
-  ],
-  "additionalProperties": false
+    "snapshotDigest",
+    "items"
+  ]
 }

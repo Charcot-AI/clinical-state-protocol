@@ -1,178 +1,577 @@
 {
+  "profile": "http://hl7.org/fhir/R5",
   "request": {
-    "version": "0.1.0",
-    "patient": "Patient/example",
-    "purposeOfUse": {"system": "http://terminology.hl7.org/CodeSystem/v3-ActReason", "code": "TREAT"},
-    "projection": {"id": "lab", "version": "1", "deidentification": "none"}
+    "version": "0.2.0",
+    "subject": "Patient/example",
+    "purposeOfUse": {
+      "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+      "code": "TREAT"
+    },
+    "projection": {
+      "id": "lab",
+      "version": "1"
+    }
   },
   "source": {
-    "historyComplete": true,
-    "historicalScopeByPurpose": {
-      "TREAT": ["ServiceRequest", "Observation", "DiagnosticReport"],
-      "HRESCH": ["ServiceRequest"]
+    "coverage": {
+      "source": "synthetic-record",
+      "channel": "clinician-portal",
+      "manifestVersion": "1",
+      "cut": "2026-01-04T00:00:00Z",
+      "subject": "Patient/example"
     },
-    "currentScope": ["ServiceRequest", "Observation"],
-    "projections": {
-      "lab": ["resourceType", "id", "meta", "status", "intent", "code", "subject", "basedOn", "effectiveDateTime", "issued", "valueQuantity"],
-      "lab-status": ["resourceType", "id", "meta", "status"]
+    "access": {
+      "scopes": [
+        "patient/ServiceRequest.rs",
+        "patient/Observation.rs"
+      ],
+      "historicalTypesByPurpose": {
+        "TREAT": [
+          "ServiceRequest",
+          "Observation",
+          "DiagnosticReport"
+        ],
+        "HRESCH": [
+          "ServiceRequest"
+        ]
+      },
+      "projections": {
+        "lab": {
+          "version": "1",
+          "fields": [
+            "resourceType",
+            "id",
+            "meta",
+            "status",
+            "intent",
+            "code",
+            "subject",
+            "basedOn",
+            "occurrenceDateTime",
+            "effectiveDateTime",
+            "issued",
+            "valueQuantity"
+          ]
+        },
+        "lab-status": {
+          "version": "1",
+          "fields": [
+            "resourceType",
+            "id",
+            "meta",
+            "status"
+          ]
+        }
+      }
     }
   },
-  "history": {
-    "order": {
+  "history": [
+    {
       "reference": "ServiceRequest/lab-order",
       "version": "1",
+      "type": "ServiceRequest",
+      "subject": "Patient/example",
       "validTime": "2026-01-01T09:00:00Z",
       "availableAt": "2026-01-01T09:00:00Z",
-      "resource": {
+      "content": {
         "resourceType": "ServiceRequest",
         "id": "lab-order",
-        "meta": {"versionId": "1"},
+        "meta": {
+          "versionId": "1",
+          "lastUpdated": "2026-01-01T09:00:00Z"
+        },
         "status": "active",
         "intent": "order",
-        "subject": {"reference": "Patient/example"},
-        "code": {"concept": {"text": "Hemoglobin"}}
+        "subject": {
+          "reference": "Patient/example"
+        },
+        "code": {
+          "concept": {
+            "text": "Hemoglobin"
+          }
+        },
+        "occurrenceDateTime": "2026-01-01T09:00:00Z"
       }
     },
-    "result": {
+    {
       "reference": "Observation/lab-result",
       "version": "1",
+      "type": "Observation",
+      "subject": "Patient/example",
       "validTime": "2026-01-01T09:00:00Z",
       "availableAt": "2026-01-01T11:00:00Z",
-      "resource": {
+      "content": {
         "resourceType": "Observation",
         "id": "lab-result",
-        "meta": {"versionId": "1"},
+        "meta": {
+          "versionId": "1",
+          "lastUpdated": "2026-01-01T10:30:00Z"
+        },
         "status": "final",
-        "code": {"text": "Hemoglobin"},
-        "subject": {"reference": "Patient/example"},
-        "basedOn": [{"reference": "ServiceRequest/lab-order"}],
+        "code": {
+          "text": "Hemoglobin"
+        },
+        "subject": {
+          "reference": "Patient/example"
+        },
+        "basedOn": [
+          {
+            "reference": "ServiceRequest/lab-order"
+          }
+        ],
         "effectiveDateTime": "2026-01-01T09:00:00Z",
         "issued": "2026-01-01T11:00:00Z",
-        "valueQuantity": {"value": 12, "unit": "g/dL"}
+        "valueQuantity": {
+          "value": 12,
+          "unit": "g/dL"
+        }
       }
     },
-    "amendment": {
+    {
       "reference": "Observation/lab-result",
       "version": "2",
+      "type": "Observation",
+      "subject": "Patient/example",
       "validTime": "2026-01-01T09:00:00Z",
       "availableAt": "2026-01-01T12:00:00Z",
-      "resource": {
+      "content": {
         "resourceType": "Observation",
         "id": "lab-result",
-        "meta": {"versionId": "2"},
+        "meta": {
+          "versionId": "2",
+          "lastUpdated": "2026-01-01T12:00:00Z"
+        },
         "status": "amended",
-        "code": {"text": "Hemoglobin"},
-        "subject": {"reference": "Patient/example"},
-        "basedOn": [{"reference": "ServiceRequest/lab-order"}],
+        "code": {
+          "text": "Hemoglobin"
+        },
+        "subject": {
+          "reference": "Patient/example"
+        },
+        "basedOn": [
+          {
+            "reference": "ServiceRequest/lab-order"
+          }
+        ],
         "effectiveDateTime": "2026-01-01T09:00:00Z",
         "issued": "2026-01-01T12:00:00Z",
-        "valueQuantity": {"value": 13, "unit": "g/dL"}
+        "valueQuantity": {
+          "value": 13,
+          "unit": "g/dL"
+        }
       }
     },
-    "retraction": {
+    {
       "reference": "Observation/lab-result",
       "version": "3",
-      "validTime": "2026-01-01T09:00:00Z",
+      "type": "Observation",
+      "subject": "Patient/example",
       "availableAt": "2026-01-01T13:00:00Z",
-      "resource": {
+      "content": {
         "resourceType": "Observation",
         "id": "lab-result",
-        "meta": {"versionId": "3"},
+        "meta": {
+          "versionId": "3",
+          "lastUpdated": "2026-01-01T13:00:00Z"
+        },
         "status": "entered-in-error",
-        "code": {"text": "Hemoglobin"},
-        "subject": {"reference": "Patient/example"}
-      }
+        "code": {
+          "text": "Hemoglobin"
+        },
+        "subject": {
+          "reference": "Patient/example"
+        }
+      },
+      "withdrawn": true
     },
-    "restricted": {
+    {
       "reference": "DiagnosticReport/restricted-report",
       "version": "1",
+      "type": "DiagnosticReport",
+      "subject": "Patient/example",
       "validTime": "2026-01-01T09:00:00Z",
       "availableAt": "2026-01-01T11:00:00Z",
-      "resource": {
+      "content": {
         "resourceType": "DiagnosticReport",
         "id": "restricted-report",
-        "meta": {"versionId": "1"},
+        "meta": {
+          "versionId": "1",
+          "lastUpdated": "2026-01-01T11:00:00Z"
+        },
         "status": "final",
-        "code": {"text": "Synthetic lab report"},
-        "subject": {"reference": "Patient/example"}
+        "code": {
+          "text": "Synthetic lab report"
+        },
+        "subject": {
+          "reference": "Patient/example"
+        },
+        "effectiveDateTime": "2026-01-01T09:00:00Z"
       }
     }
-  },
+  ],
   "cases": [
     {
       "id": "at-collection",
-      "asOf": "2026-01-01T09:00:00Z",
-      "visible": ["order"],
-      "hidden": ["result", "amendment", "retraction", "restricted"]
+      "request": {
+        "asOf": "2026-01-01T09:00:00Z"
+      },
+      "visible": [
+        [
+          "ServiceRequest/lab-order",
+          "1"
+        ]
+      ],
+      "hidden": [
+        [
+          "Observation/lab-result",
+          "1"
+        ],
+        [
+          "Observation/lab-result",
+          "2"
+        ],
+        [
+          "Observation/lab-result",
+          "3"
+        ],
+        [
+          "DiagnosticReport/restricted-report",
+          "1"
+        ]
+      ]
     },
     {
       "id": "before-release",
-      "asOf": "2026-01-01T10:00:00Z",
-      "visible": ["order"],
-      "hidden": ["result", "amendment", "retraction", "restricted"]
+      "request": {
+        "asOf": "2026-01-01T10:00:00Z"
+      },
+      "visible": [
+        [
+          "ServiceRequest/lab-order",
+          "1"
+        ]
+      ],
+      "hidden": [
+        [
+          "Observation/lab-result",
+          "1"
+        ],
+        [
+          "Observation/lab-result",
+          "2"
+        ],
+        [
+          "Observation/lab-result",
+          "3"
+        ],
+        [
+          "DiagnosticReport/restricted-report",
+          "1"
+        ]
+      ]
     },
     {
       "id": "at-release",
-      "asOf": "2026-01-01T11:00:00Z",
-      "visible": ["order", "result"],
-      "hidden": ["amendment", "retraction", "restricted"],
+      "request": {
+        "asOf": "2026-01-01T11:00:00Z"
+      },
+      "visible": [
+        [
+          "ServiceRequest/lab-order",
+          "1"
+        ],
+        [
+          "Observation/lab-result",
+          "1"
+        ]
+      ],
+      "hidden": [
+        [
+          "Observation/lab-result",
+          "2"
+        ],
+        [
+          "Observation/lab-result",
+          "3"
+        ],
+        [
+          "DiagnosticReport/restricted-report",
+          "1"
+        ]
+      ],
       "sameResponseAs": "without-restricted-report"
     },
     {
       "id": "at-amendment",
-      "asOf": "2026-01-01T12:00:00Z",
-      "visible": ["order", "amendment"],
-      "hidden": ["result", "retraction", "restricted"]
+      "request": {
+        "asOf": "2026-01-01T12:00:00Z"
+      },
+      "visible": [
+        [
+          "ServiceRequest/lab-order",
+          "1"
+        ],
+        [
+          "Observation/lab-result",
+          "2"
+        ]
+      ],
+      "hidden": [
+        [
+          "Observation/lab-result",
+          "1"
+        ],
+        [
+          "Observation/lab-result",
+          "3"
+        ],
+        [
+          "DiagnosticReport/restricted-report",
+          "1"
+        ]
+      ]
     },
     {
       "id": "at-retraction",
-      "asOf": "2026-01-01T13:00:00Z",
-      "visible": ["order"],
-      "hidden": ["result", "amendment", "retraction", "restricted"]
+      "request": {
+        "asOf": "2026-01-01T13:00:00Z"
+      },
+      "visible": [
+        [
+          "ServiceRequest/lab-order",
+          "1"
+        ]
+      ],
+      "hidden": [
+        [
+          "Observation/lab-result",
+          "1"
+        ],
+        [
+          "Observation/lab-result",
+          "2"
+        ],
+        [
+          "Observation/lab-result",
+          "3"
+        ],
+        [
+          "DiagnosticReport/restricted-report",
+          "1"
+        ]
+      ]
     },
     {
       "id": "without-restricted-report",
-      "asOf": "2026-01-01T11:00:00Z",
-      "exclude": ["restricted"],
-      "visible": ["order", "result"],
-      "hidden": ["amendment", "retraction"]
+      "request": {
+        "asOf": "2026-01-01T11:00:00Z"
+      },
+      "exclude": [
+        [
+          "DiagnosticReport/restricted-report",
+          "1"
+        ]
+      ],
+      "visible": [
+        [
+          "ServiceRequest/lab-order",
+          "1"
+        ],
+        [
+          "Observation/lab-result",
+          "1"
+        ]
+      ],
+      "hidden": [
+        [
+          "Observation/lab-result",
+          "2"
+        ],
+        [
+          "Observation/lab-result",
+          "3"
+        ]
+      ]
     },
     {
       "id": "with-report-scope",
-      "asOf": "2026-01-01T11:00:00Z",
-      "source": {"currentScope": ["ServiceRequest", "Observation", "DiagnosticReport"]},
-      "visible": ["order", "result", "restricted"],
-      "hidden": ["amendment", "retraction"]
+      "request": {
+        "asOf": "2026-01-01T11:00:00Z"
+      },
+      "source": {
+        "access": {
+          "scopes": [
+            "patient/ServiceRequest.rs",
+            "patient/Observation.rs",
+            "patient/DiagnosticReport.rs"
+          ]
+        }
+      },
+      "visible": [
+        [
+          "ServiceRequest/lab-order",
+          "1"
+        ],
+        [
+          "Observation/lab-result",
+          "1"
+        ],
+        [
+          "DiagnosticReport/restricted-report",
+          "1"
+        ]
+      ],
+      "hidden": [
+        [
+          "Observation/lab-result",
+          "2"
+        ],
+        [
+          "Observation/lab-result",
+          "3"
+        ]
+      ]
     },
     {
       "id": "research-purpose",
-      "asOf": "2026-01-01T11:00:00Z",
-      "purposeOfUse": "HRESCH",
-      "visible": ["order"],
-      "hidden": ["result", "amendment", "retraction", "restricted"]
+      "request": {
+        "asOf": "2026-01-01T11:00:00Z",
+        "purposeOfUse": {
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+          "code": "HRESCH"
+        }
+      },
+      "visible": [
+        [
+          "ServiceRequest/lab-order",
+          "1"
+        ]
+      ],
+      "hidden": [
+        [
+          "Observation/lab-result",
+          "1"
+        ],
+        [
+          "Observation/lab-result",
+          "2"
+        ],
+        [
+          "Observation/lab-result",
+          "3"
+        ],
+        [
+          "DiagnosticReport/restricted-report",
+          "1"
+        ]
+      ]
     },
     {
       "id": "status-projection",
-      "asOf": "2026-01-01T11:00:00Z",
-      "projection": "lab-status",
-      "visible": ["order", "result"],
-      "hidden": ["amendment", "retraction", "restricted"],
-      "projectedFields": ["resourceType", "id", "meta", "status"]
+      "request": {
+        "asOf": "2026-01-01T11:00:00Z",
+        "projection": {
+          "id": "lab-status",
+          "version": "1"
+        }
+      },
+      "visible": [
+        [
+          "ServiceRequest/lab-order",
+          "1"
+        ],
+        [
+          "Observation/lab-result",
+          "1"
+        ]
+      ],
+      "hidden": [
+        [
+          "Observation/lab-result",
+          "2"
+        ],
+        [
+          "Observation/lab-result",
+          "3"
+        ],
+        [
+          "DiagnosticReport/restricted-report",
+          "1"
+        ]
+      ],
+      "projectedFields": [
+        "resourceType",
+        "id",
+        "meta",
+        "status"
+      ]
     },
     {
       "id": "missing-history",
-      "asOf": "2026-01-01T10:00:00Z",
-      "exclude": ["result", "amendment", "retraction", "restricted"],
-      "source": {"historyComplete": false},
+      "request": {
+        "asOf": "2026-01-01T10:00:00Z"
+      },
+      "source": {
+        "coverage": {
+          "cut": "2026-01-01T09:30:00Z"
+        }
+      },
+      "exclude": [
+        [
+          "Observation/lab-result",
+          "1"
+        ],
+        [
+          "Observation/lab-result",
+          "2"
+        ],
+        [
+          "Observation/lab-result",
+          "3"
+        ],
+        [
+          "DiagnosticReport/restricted-report",
+          "1"
+        ]
+      ],
       "visible": [],
-      "hidden": ["order"],
+      "hidden": [
+        [
+          "ServiceRequest/lab-order",
+          "1"
+        ]
+      ],
       "refusal": "historyUnavailable"
     },
     {
       "id": "complete-history-no-result",
-      "asOf": "2026-01-01T10:00:00Z",
-      "exclude": ["result", "amendment", "retraction", "restricted"],
-      "visible": ["order"],
+      "request": {
+        "asOf": "2026-01-01T10:00:00Z"
+      },
+      "exclude": [
+        [
+          "Observation/lab-result",
+          "1"
+        ],
+        [
+          "Observation/lab-result",
+          "2"
+        ],
+        [
+          "Observation/lab-result",
+          "3"
+        ],
+        [
+          "DiagnosticReport/restricted-report",
+          "1"
+        ]
+      ],
+      "visible": [
+        [
+          "ServiceRequest/lab-order",
+          "1"
+        ]
+      ],
       "hidden": []
     }
   ]

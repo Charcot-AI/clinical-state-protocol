@@ -1,18 +1,16 @@
 {
   "beforeRelease": {
     "request": {
-      "version": "0.1.0",
-      "patient": "Patient/example",
+      "version": "0.2.0",
       "asOf": "2026-01-01T10:00:00Z",
+      "subject": "Patient/example",
+      "types": [
+        "ServiceRequest",
+        "Observation"
+      ],
       "validTime": {
         "start": "2026-01-01T00:00:00Z",
         "end": "2026-01-02T00:00:00Z"
-      },
-      "filters": {
-        "resourceTypes": [
-          "ServiceRequest",
-          "Observation"
-        ]
       },
       "purposeOfUse": {
         "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
@@ -20,24 +18,26 @@
       },
       "projection": {
         "id": "lab",
-        "version": "1",
-        "deidentification": "none"
+        "version": "1"
       }
     },
     "snapshot": {
-      "version": "0.1.0",
+      "version": "0.2.0",
       "asOf": "2026-01-01T10:00:00Z",
-      "evidence": [
+      "items": [
         {
           "reference": "ServiceRequest/lab-order",
           "version": "1",
+          "type": "ServiceRequest",
+          "subject": "Patient/example",
           "validTime": "2026-01-01T09:00:00Z",
           "availableAt": "2026-01-01T09:00:00Z",
-          "resource": {
+          "content": {
             "resourceType": "ServiceRequest",
             "id": "lab-order",
             "meta": {
-              "versionId": "1"
+              "versionId": "1",
+              "lastUpdated": "2026-01-01T09:00:00Z"
             },
             "status": "active",
             "intent": "order",
@@ -48,13 +48,15 @@
               "concept": {
                 "text": "Hemoglobin"
               }
-            }
+            },
+            "occurrenceDateTime": "2026-01-01T09:00:00Z"
           }
         }
-      ]
+      ],
+      "profile": "http://hl7.org/fhir/R5"
     },
     "receipt": {
-      "version": "0.1.0",
+      "version": "0.2.0",
       "asOf": "2026-01-01T10:00:00Z",
       "policy": {
         "historical": "1",
@@ -67,25 +69,25 @@
       "coverage": {
         "source": "synthetic-record",
         "channel": "lab",
+        "manifestVersion": "1",
         "cut": "2026-01-01T10:00:00Z",
-        "window": {
-          "start": "2026-01-01T00:00:00Z",
-          "end": "2026-01-02T00:00:00Z"
-        },
-        "resourceTypes": [
+        "types": [
           "ServiceRequest",
           "Observation"
         ],
-        "manifestVersion": "1"
+        "window": {
+          "start": "2026-01-01T00:00:00Z",
+          "end": "2026-01-02T00:00:00Z"
+        }
       },
-      "canonicalization": "fhir-jcs-v1",
-      "evidenceDigest": "52cf396cb37e137016fca3090caa23040ab0250ba27883069db4458a6fd7aa74",
-      "bytesDigest": "ee52380ba6720714b0f48327b016d4fa11bc4dbdfdc4ab5004b26f3a7e82edd9",
-      "artifacts": [
+      "canonicalization": "csp-jcs-v1",
+      "snapshotDigest": "47054b1356078b22b10c1dc689bb5a20f7a85243ca4e8af31770f419c8e4e149",
+      "bytesDigest": "6cc95487a6720f264771cb8fbbf0c7d417426aaeb641734babf8980124a33b9a",
+      "items": [
         {
           "reference": "ServiceRequest/lab-order",
           "version": "1",
-          "digest": "9efd0a6548eea89e6f27907df7b03e260c8c23134f9c8727311889187958a921"
+          "digest": "3504c58d0407e16a141626441973596377557228c151ae684bf90d69c5381bf7"
         }
       ],
       "delivery": {
@@ -97,18 +99,16 @@
   },
   "atRelease": {
     "request": {
-      "version": "0.1.0",
-      "patient": "Patient/example",
+      "version": "0.2.0",
       "asOf": "2026-01-01T11:00:00Z",
+      "subject": "Patient/example",
+      "types": [
+        "ServiceRequest",
+        "Observation"
+      ],
       "validTime": {
         "start": "2026-01-01T00:00:00Z",
         "end": "2026-01-02T00:00:00Z"
-      },
-      "filters": {
-        "resourceTypes": [
-          "ServiceRequest",
-          "Observation"
-        ]
       },
       "purposeOfUse": {
         "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
@@ -116,24 +116,26 @@
       },
       "projection": {
         "id": "lab",
-        "version": "1",
-        "deidentification": "none"
+        "version": "1"
       }
     },
     "snapshot": {
-      "version": "0.1.0",
+      "version": "0.2.0",
       "asOf": "2026-01-01T11:00:00Z",
-      "evidence": [
+      "items": [
         {
           "reference": "ServiceRequest/lab-order",
           "version": "1",
+          "type": "ServiceRequest",
+          "subject": "Patient/example",
           "validTime": "2026-01-01T09:00:00Z",
           "availableAt": "2026-01-01T09:00:00Z",
-          "resource": {
+          "content": {
             "resourceType": "ServiceRequest",
             "id": "lab-order",
             "meta": {
-              "versionId": "1"
+              "versionId": "1",
+              "lastUpdated": "2026-01-01T09:00:00Z"
             },
             "status": "active",
             "intent": "order",
@@ -144,19 +146,23 @@
               "concept": {
                 "text": "Hemoglobin"
               }
-            }
+            },
+            "occurrenceDateTime": "2026-01-01T09:00:00Z"
           }
         },
         {
           "reference": "Observation/lab-result",
           "version": "1",
+          "type": "Observation",
+          "subject": "Patient/example",
           "validTime": "2026-01-01T09:00:00Z",
           "availableAt": "2026-01-01T11:00:00Z",
-          "resource": {
+          "content": {
             "resourceType": "Observation",
             "id": "lab-result",
             "meta": {
-              "versionId": "1"
+              "versionId": "1",
+              "lastUpdated": "2026-01-01T10:30:00Z"
             },
             "status": "final",
             "code": {
@@ -178,10 +184,11 @@
             }
           }
         }
-      ]
+      ],
+      "profile": "http://hl7.org/fhir/R5"
     },
     "receipt": {
-      "version": "0.1.0",
+      "version": "0.2.0",
       "asOf": "2026-01-01T11:00:00Z",
       "policy": {
         "historical": "1",
@@ -194,30 +201,30 @@
       "coverage": {
         "source": "synthetic-record",
         "channel": "lab",
+        "manifestVersion": "1",
         "cut": "2026-01-01T11:00:00Z",
-        "window": {
-          "start": "2026-01-01T00:00:00Z",
-          "end": "2026-01-02T00:00:00Z"
-        },
-        "resourceTypes": [
+        "types": [
           "ServiceRequest",
           "Observation"
         ],
-        "manifestVersion": "1"
+        "window": {
+          "start": "2026-01-01T00:00:00Z",
+          "end": "2026-01-02T00:00:00Z"
+        }
       },
-      "canonicalization": "fhir-jcs-v1",
-      "evidenceDigest": "60e59c9e4e8accc0672b9a5f6f02145b1faac8bbeab132176f98470a433b2f71",
-      "bytesDigest": "f35965ac635fd30b86d780a6086753739555aaf9de04ae2ddd7fb438ada16912",
-      "artifacts": [
+      "canonicalization": "csp-jcs-v1",
+      "snapshotDigest": "b9b2f7a5975494968a3532401bb0aa4c7115db8364391b4c9d9cd4c3a6aef2f3",
+      "bytesDigest": "d9ac6961119b7782ec7e92567844f5e3fd9ef7785b875ab08a598da5deac6131",
+      "items": [
         {
           "reference": "ServiceRequest/lab-order",
           "version": "1",
-          "digest": "9efd0a6548eea89e6f27907df7b03e260c8c23134f9c8727311889187958a921"
+          "digest": "3504c58d0407e16a141626441973596377557228c151ae684bf90d69c5381bf7"
         },
         {
           "reference": "Observation/lab-result",
           "version": "1",
-          "digest": "675bae1b3621313f40fc1ea8db243692992a0e843cb8a15082107b191f99d418"
+          "digest": "a2f94e31545148e0d18fb32e6e704328fe8233bf8c28e351c1a61c0c815cde61"
         }
       ],
       "delivery": {

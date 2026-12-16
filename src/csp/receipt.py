@@ -1,5 +1,12 @@
+"""Digests that tie a Snapshot to the bytes that were delivered."""
+
 import json
 from hashlib import sha256
+
+from csp.core import VERSION
+
+CANONICALIZATION = "csp-jcs-v1"
+_HASHED = ("content", "attachments")
 
 
 class _Number(str):
@@ -39,6 +46,7 @@ def _parse_json(snapshot_json):
         raise TypeError("Expected original Snapshot JSON text or bytes")
     if isinstance(snapshot_json, bytes):
         snapshot_json = snapshot_json.decode("utf-8")
+    # Numbers stay as written, so 2.00 and 2 hash differently.
     return json.loads(
         snapshot_json,
         parse_int=_Number,
@@ -48,44 +56,47 @@ def _parse_json(snapshot_json):
     )
 
 
-def _canonical_bytes(value):
-    return _serialize(value).encode("utf-8")
+def _digest(value):
+    return sha256(_serialize(value).encode("utf-8")).hexdigest()
 
 
-def canonicalize_evidence(snapshot_json: str | bytes) -> bytes:
-    """Apply fhir-jcs-v1: emit fractions and exponents verbatim, otherwise use RFC 8785."""
-    return _canonical_bytes(_parse_json(snapshot_json))
+def canonicalize(snapshot_json: str | bytes) -> bytes:
+    """Apply csp-jcs-v1: RFC 8785, with fractions and exponents emitted as written."""
+    return _serialize(_parse_json(snapshot_json)).encode("utf-8")
 
 
 def build_receipt(
     snapshot_json: str | bytes,
-    delivered_bytes: bytes,
+    delivered_bytes: bytes | None = None,
     *,
-    policy: dict,
-    projection: dict,
-    coverage: dict,
-    delivery: dict,
+    coverage: dict | None = None,
+    policy: dict | None = None,
+    projection: dict | None = None,
+    delivery: dict | None = None,
 ) -> dict:
-    """Build a Receipt from the original pre-truncation Snapshot JSON and delivered bytes."""
+    """Build a Receipt from the original Snapshot JSON and what the source declared."""
     snapshot = _parse_json(snapshot_json)
-    if snapshot["version"] != "0.1.0":
+    if snapshot["version"] != VERSION:
         raise ValueError("Unsupported Snapshot version")
-    return {
-        "version": snapshot["version"],
+    receipt = {
+        "version": VERSION,
         "asOf": snapshot["asOf"],
         "policy": policy,
         "projection": projection,
         "coverage": coverage,
-        "canonicalization": "fhir-jcs-v1",
-        "evidenceDigest": sha256(_canonical_bytes(snapshot)).hexdigest(),
-        "bytesDigest": sha256(delivered_bytes).hexdigest(),
-        "artifacts": [
+        "canonicalization": CANONICALIZATION,
+        "snapshotDigest": _digest(snapshot),
+        "bytesDigest": delivered_bytes and sha256(delivered_bytes).hexdigest(),
+        "items": [
             {
                 "reference": item["reference"],
                 "version": item["version"],
-                "digest": sha256(_canonical_bytes(item["resource"])).hexdigest(),
+                # The files of a version are part of what was shown.
+                "digest": _digest({key: item[key] for key in _HASHED if key in item}),
             }
-            for item in snapshot["evidence"]
+            for item in snapshot["items"]
         ],
         "delivery": delivery,
     }
+    # A receipt states only what exists: an undeclared member is left out.
+    return {key: value for key, value in receipt.items() if value is not None}

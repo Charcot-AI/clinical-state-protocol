@@ -18,7 +18,7 @@ The policy for the original decision and the policy for the current requester mu
 
 The snapshot and receipt must also keep excluded evidence out of identifiers and counts.
 
-A **projection** is a versioned rule for the view returned after authorization. A status-only view can keep an Observation's status and leave out its numeric value. The request identifies a projection; it does not change the caller's permissions. The synthetic projection declares `deidentification: "none"`, meaning it applies no de-identification.
+A **projection** is a versioned rule for the view returned after authorization. A status-only view can keep an Observation's status and leave out its numeric value. The request identifies a projection; it does not change the caller's permissions.
 
 ## Missing history requires a refusal
 
