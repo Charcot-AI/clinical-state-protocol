@@ -27,7 +27,7 @@ Without a key, an example prints the context it built and stops. With a key, it 
 
 | File | Key | Other settings |
 | --- | --- | --- |
-| `openai_compatible.py` | `OPENAI_API_KEY` | `OPENAI_BASE_URL` (default: OpenRouter), `OPENAI_MODEL` |
+| `openai_compatible.py` | `OPENAI_API_KEY` | `OPENAI_BASE_URL` and `OPENAI_MODEL` for another endpoint, such as `https://openrouter.ai/api/v1` and `openai/gpt-4.1-mini` |
 | `anthropic_messages.py` | `ANTHROPIC_API_KEY` | `ANTHROPIC_MODEL` |
 | `langchain_tools.py`, `deep_agent.py` | `OPENAI_API_KEY` | Edit `MODEL` to use another provider. |
 

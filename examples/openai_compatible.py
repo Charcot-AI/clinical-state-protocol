@@ -17,9 +17,9 @@ from pathlib import Path
 
 import csp
 
-# OpenRouter by default; another provider is a different URL, key and model name.
-BASE_URL = os.environ.get("OPENAI_BASE_URL", "https://openrouter.ai/api/v1")
-MODEL = os.environ.get("OPENAI_MODEL", "openai/gpt-4.1-mini")
+# Another provider is a different URL, key and model name. For OpenRouter:
+# OPENAI_BASE_URL=https://openrouter.ai/api/v1 OPENAI_MODEL=openai/gpt-4.1-mini
+MODEL = os.environ.get("OPENAI_MODEL", "gpt-4.1-mini")
 NOW = "2026-01-01T11:00:00Z"
 ECG = Path(__file__).parent / "files/ecg.png"
 
@@ -54,7 +54,8 @@ messages = [
 def complete(messages):
     from openai import OpenAI
 
-    client = OpenAI(base_url=BASE_URL, api_key=os.environ["OPENAI_API_KEY"])
+    # The client reads OPENAI_API_KEY and OPENAI_BASE_URL, so a key only goes where it is sent.
+    client = OpenAI()
     return client.chat.completions.create(model=MODEL, messages=messages).choices[0].message.content
 
 
