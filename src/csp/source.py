@@ -11,18 +11,19 @@ from csp.core import VERSION, current_instant, instant, present
 # The built-in table only, so a media type does not depend on the machine.
 MEDIA_TYPES = MimeTypes()
 _AVAILABILITY = ("recorded", "assumed")
+_LAYOUT = ("csp.json", "coverage.jsonl", "items", "attachments", "samples")
 _DIGEST = frozenset("0123456789abcdef")
+
+
+def _read_file(path):
+    # Only a line feed ends a record; a string may hold other line separators.
+    lines = path.read_text(encoding="utf-8").split("\n")
+    return [json.loads(line) for line in lines if line.strip()]
 
 
 def _read_lines(directory):
     """Read every JSON Lines file of a directory, in file name order."""
-    return [
-        json.loads(line)
-        for path in sorted(directory.glob("*.jsonl"))
-        # Only a line feed ends a record; a string may hold other line separators.
-        for line in path.read_text(encoding="utf-8").split("\n")
-        if line.strip()
-    ]
+    return [value for path in sorted(directory.glob("*.jsonl")) for value in _read_file(path)]
 
 
 def _write_lines(path, values):
@@ -41,7 +42,10 @@ class Source:
         self.profile = None
         # Without a cut the source is live: its history is complete up to now.
         self.cut = None
-        self.availability = "recorded"
+        # The mark of the items that carry none; without it they stay unmarked.
+        self.availability = None
+        # One declaration per subject whose history ends at another cut than the source's.
+        self.coverage = []
         self._clock = clock
         self._files = {}
         self._directory = None
@@ -52,19 +56,53 @@ class Source:
         manifest = json.loads((directory / "csp.json").read_text(encoding="utf-8"))
         if manifest["version"] != VERSION:
             raise ValueError("Unsupported dataset version")
-        if manifest["availability"] not in _AVAILABILITY:
-            raise ValueError("Unknown availability")
         instant(manifest["cut"])
         self.cut = manifest["cut"]
-        self.availability = manifest["availability"]
+        self.availability = manifest.get("availability")
         self.profile = manifest.get("profile")
         self.items = _read_lines(directory / "items")
         self.samples = _read_lines(directory / "samples")
-        # A missing or extra file of lines would change what the cut declares complete.
-        counts = manifest["counts"]
-        if (counts["items"], counts["samples"]) != (len(self.items), len(self.samples)):
+        if (directory / "coverage.jsonl").is_file():
+            self.coverage = _read_file(directory / "coverage.jsonl")
+        self._check()
+        files = directory / "attachments"
+        held = {
+            "items": len(self.items),
+            "attachments": sum(path.is_file() for path in files.iterdir()) if files.is_dir() else 0,
+            "samples": len(self.samples),
+        }
+        # A missing or extra line or file would change what the cut declares complete.
+        if manifest.get("counts", held) != held:
             raise ValueError("The dataset does not hold the counts it declares")
         self._directory = directory
+
+    def _check(self):
+        """Refuse an availability mark or a coverage declaration that a reader cannot apply."""
+        marks = [item["availability"] for item in self.items if "availability" in item]
+        if self.availability is not None:
+            marks.append(self.availability)
+        if any(mark not in _AVAILABILITY for mark in marks):
+            raise ValueError("Unknown availability")
+        subjects = set()
+        for declaration in self.coverage:
+            subject = declaration.get("subject")
+            if not isinstance(subject, str) or not subject:
+                raise ValueError("A coverage line names its subject")
+            # Two declarations for one subject leave its cut unknown.
+            if subject in subjects:
+                raise ValueError("Two coverage lines name the same subject")
+            subjects.add(subject)
+            cut = declaration.get("cut")
+            instant(cut)
+            types = declaration.get("types", [""])
+            if not isinstance(types, list) or not types:
+                raise ValueError("A coverage line that limits types names at least one")
+            if any(types.count(kind) > 1 for kind in types):
+                raise ValueError("A coverage line names each type once")
+            window = declaration.get("window", {"start": cut, "end": cut})
+            bounds = window if isinstance(window, dict) else {}
+            instant(bounds.get("start"))
+            instant(bounds.get("end"))
 
     def add(
         self,
@@ -78,6 +116,7 @@ class Source:
         context=None,
         valid_time=None,
         available_at=None,
+        availability=None,
         version=None,
     ):
         """Add one item version and return it; only `reference` is required."""
@@ -91,9 +130,12 @@ class Source:
             "validTime": valid_time,
             # Without a declared instant, the version became readable when it was added.
             "availableAt": available_at or self._clock(),
+            "availability": availability,
             "content": content if text is None else text,
         }
         instant(item["availableAt"])
+        if availability is not None and availability not in _AVAILABILITY:
+            raise ValueError("Unknown availability")
         if file is not None:
             data = Path(file).read_bytes()
             digest = sha256(data).hexdigest()
@@ -113,12 +155,45 @@ class Source:
         return item
 
     def history(self, request):
-        """Return every version held and the coverage: complete up to the cut."""
-        declaration = {"coverage": {"cut": self.cut or self._clock()}}
+        """Return every version held and the coverage declared for the request's subject."""
+        declaration = {"coverage": self._coverage(request.get("subject"))}
         if self.profile is not None:
             declaration["profile"] = self.profile
         # Copies, so a caller that edits a Snapshot does not rewrite the history.
-        return deepcopy(self.items), declaration
+        items = deepcopy(self.items)
+        # A recorded default says what an unmarked item already means.
+        if self.availability == "assumed":
+            for item in items:
+                item.setdefault("availability", "assumed")
+        return items, declaration
+
+    def _coverage(self, subject):
+        cut = self.cut or self._clock()
+        if subject is None:
+            return self._shared(cut)
+        for declaration in self.coverage:
+            if declaration["subject"] == subject:
+                return deepcopy(declaration)
+        return {"cut": cut}
+
+    def _shared(self, cut):
+        """Return what every declared coverage has in common, for a request that names no subject."""
+        cuts = [cut, *(declaration["cut"] for declaration in self.coverage)]
+        shared = {"cut": min(cuts, key=instant)}
+        limits = [declaration["types"] for declaration in self.coverage if "types" in declaration]
+        if limits:
+            # No common type leaves an empty list, which no request stays inside.
+            shared["types"] = [kind for kind in limits[0] if all(kind in limit for limit in limits)]
+        windows = [
+            declaration["window"] for declaration in self.coverage if "window" in declaration
+        ]
+        if windows:
+            # Windows that do not overlap leave a start after the end, which spans no request.
+            shared["window"] = {
+                "start": max((window["start"] for window in windows), key=instant),
+                "end": min((window["end"] for window in windows), key=instant),
+            }
+        return shared
 
     def open(self, digest):
         """Return the bytes of a file by its SHA-256 hex digest."""
@@ -136,9 +211,11 @@ class Source:
     def save(self, path):
         """Write the history as a new dataset directory."""
         directory = Path(path)
-        # Lines left by another dataset would be read as part of this history.
-        if any((directory / name).exists() for name in ("csp.json", "items", "samples")):
+        # Lines and files left by another dataset would be read as part of this one.
+        if any((directory / name).exists() for name in _LAYOUT):
             raise FileExistsError("The directory already holds a dataset")
+        # A dataset that cannot be opened again is not written.
+        self._check()
         files = {}
         for item in self.items:
             for attachment in item.get("attachments", ()):
@@ -150,6 +227,8 @@ class Source:
         _write_lines(directory / "items" / "items.jsonl", self.items)
         if self.samples:
             _write_lines(directory / "samples" / "samples.jsonl", self.samples)
+        if self.coverage:
+            _write_lines(directory / "coverage.jsonl", self.coverage)
         for digest, data in files.items():
             (directory / "attachments").mkdir(exist_ok=True)
             (directory / "attachments" / digest).write_bytes(data)
@@ -177,6 +256,5 @@ def _card(manifest):
         "# Dataset\n\n"
         f"A history of {counts['items']} item versions and {counts['attachments']} files, "
         f"complete up to {manifest['cut']}, in the Clinical State Protocol "
-        f"{manifest['version']} dataset layout. Availability times are "
-        f"{manifest['availability']}.\n"
+        f"{manifest['version']} dataset layout.\n"
     )

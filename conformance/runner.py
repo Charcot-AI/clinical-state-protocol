@@ -72,7 +72,12 @@ def load_corpus(directory):
             path.name: b64encode(dataset.open(path.name)).decode("ascii")
             for path in sorted(files.iterdir())
         }
-    corpus = {"source": source, "history": dataset.items, "cases": dataset.samples}
+    corpus = {
+        "dataset": dataset,
+        "source": source,
+        "history": dataset.items,
+        "cases": dataset.samples,
+    }
     if dataset.profile is not None:
         corpus["profile"] = dataset.profile
     return corpus
@@ -89,9 +94,10 @@ def load_cases(root=CASES):
     for corpus in load_corpora(root):
         for case in corpus["cases"]:
             request = case["request"]
-            source = _merge(
-                corpus["source"] | {"history": corpus["history"]}, case.get("source", {})
-            )
+            # The dataset declares the coverage of each request and marks the availability.
+            history, declaration = corpus["dataset"].history(request)
+            source = _merge(corpus["source"], {"coverage": declaration["coverage"]})
+            source = _merge(source | {"history": history}, case.get("source", {}))
             excluded = {tuple(pair) for pair in case.get("exclude", ())}
             source["history"] = [v for v in source["history"] if identity(v) not in excluded]
             if "now" in case:

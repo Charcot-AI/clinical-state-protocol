@@ -121,6 +121,10 @@
             "type": "string",
             "pattern": "^[0-9a-f]{64}$",
             "description": "SHA-256 of the canonical content and attachments of the version."
+          },
+          "availability": {
+            "const": "assumed",
+            "description": "Present when the source assumed the availableAt of the version."
           }
         },
         "required": [

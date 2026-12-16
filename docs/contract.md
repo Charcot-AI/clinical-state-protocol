@@ -38,6 +38,7 @@ No field is required: `{}` asks for everything the caller can read now. The Requ
 | `items` | Yes | Selected items before transport truncation, in the order below. The array can be empty. |
 | `items[].reference`, `items[].version` | Yes | Nonempty source reference and version identifier. |
 | `items[].availableAt` | Yes | Date-time when that version became readable in the source channel. |
+| `items[].availability` | No | `recorded` when the source recorded `availableAt`, `assumed` when it derived it. Absent means `recorded`. |
 | `items[].type` | No | Nonempty item type. |
 | `items[].subject`, `items[].context` | No | Nonempty strings matched by the request fields of the same name. |
 | `items[].validTime` | No | Date-time or interval the item applies to, when known. |
@@ -73,13 +74,14 @@ In Python, `csp.read(request, source, digest, *, now=None)` returns `bytes` or r
 | `items` | Yes | Records of the included versions, in snapshot order. The array can be empty. |
 | `items[].reference`, `items[].version` | Yes | Nonempty source reference and version identifier. |
 | `items[].digest` | Yes | SHA-256 of the canonical `content` and `attachments` of the item. |
+| `items[].availability` | No | The literal `"assumed"`, on the record of an item whose `availableAt` the source assumed. The record of a recorded item omits it. |
 | `policy` | No | Permission rules the source applied. An object with at least one member; the source chooses the members, such as `{"rules": "7"}`. |
 | `projection` | No | Projection the source applied. |
 | `projection.id`, `projection.version` | Yes | Nonempty projection identifier and version. |
 | `coverage` | No | The history coverage the source declared. |
 | `coverage.cut` | Yes | Date-time through which the source can reconstruct its history. |
 | `coverage.source`, `coverage.channel`, `coverage.manifestVersion` | No | Nonempty source, channel, and manifest version strings. |
-| `coverage.subject`, `coverage.types`, `coverage.window` | No | Limits of the coverage. A request must stay inside each declared limit. |
+| `coverage.subject`, `coverage.types`, `coverage.window` | No | Limits of the coverage. A request must stay inside each declared limit. A source that holds a declaration per subject answers a request with no `subject` under what all of them share: the earliest cut, the common types, and the overlap of the windows. |
 | `bytesDigest` | No | SHA-256 of the exact payload bytes at the declared delivery stage. |
 | `delivery` | No | Description of the payload at delivery. |
 | `delivery.mediaType`, `delivery.stage` | Yes | Nonempty strings, for example `application/json` and `response-body`. |

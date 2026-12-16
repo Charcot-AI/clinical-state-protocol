@@ -2,7 +2,6 @@
   "version": "0.2.0",
   "profile": "http://hl7.org/fhir/R5",
   "cut": "2026-01-01T11:00:00Z",
-  "availability": "recorded",
   "counts": {
     "items": 2,
     "attachments": 0,
