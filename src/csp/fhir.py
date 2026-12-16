@@ -100,6 +100,11 @@ def _labels_allowed(resource, allowed):
     )
 
 
+def _about(item, patient):
+    # A deletion names no subject; it only withdraws, so it shows nothing of its own.
+    return item.get("subject", None if item.get("withdrawn") else "") in (patient, None)
+
+
 def authorize(resources, request, *, scopes, claims=None, historical_types_by_purpose=None):
     """Keep the resources allowed by both the historical policy and the current grant.
 
@@ -122,7 +127,7 @@ def authorize(resources, request, *, scopes, claims=None, historical_types_by_pu
         for resource in resources
         if ("*" in current or resource["resourceType"] in current)
         and (historical is None or resource["resourceType"] in historical)
-        and (patient is None or to_item(resource).get("subject") == patient)
+        and (patient is None or _about(to_item(resource), patient))
         and _labels_allowed(resource, labels)
     ]
 

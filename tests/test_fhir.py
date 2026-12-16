@@ -79,7 +79,7 @@ def server():
     """Build a server source that replays recorded responses in order."""
     clients = []
 
-    def make(*responses, headers=None, coverage=COVERAGE, scopes=("patient/*.rs",)):
+    def make(*responses, headers=None, coverage=COVERAGE, claims=None):
         def respond(request):
             assert request.method == "GET"
             assert remaining, "Unexpected request"
@@ -94,7 +94,13 @@ def server():
         client = httpx.Client(transport=httpx.MockTransport(respond))
         clients.append((client, remaining))
         return Server(
-            BASE, coverage, client=client, page_size=2, headers=headers, scopes=list(scopes)
+            BASE,
+            coverage,
+            client=client,
+            page_size=2,
+            headers=headers,
+            scopes=["patient/*.rs"],
+            claims=claims,
         )
 
     yield make
@@ -357,6 +363,9 @@ def test_server_withdraws_a_deleted_version_only_at_a_recorded_instant(result, s
     )
 
     assert query(observations({**REQUEST, "asOf": deleted_at}), server(*pages))[0]["items"] == []
+    # A grant bound to the patient still sees the deletion, which names no subject.
+    bound = server(*pages, claims={"patient": "Patient/example"})
+    assert query(observations({**REQUEST, "asOf": deleted_at}), bound)[0]["items"] == []
     del deletion["response"]["lastModified"]
     with pytest.raises(HistoryUnavailable):
         query(observations(), server(*pages[:2]))
