@@ -43,7 +43,7 @@ CSP is a protocol with a small reference library in Python. The library has no d
 ## Install
 
 ```sh
-pip install clinical-state-protocol
+pip install clinical-state
 ```
 
 Python 3.10 or later.

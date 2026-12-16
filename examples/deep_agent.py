@@ -1,13 +1,13 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "clinical-state-protocol",
+#     "clinical-state",
 #     "deepagents>=0.4",
 #     "langchain-openai>=1.0",
 # ]
 #
 # [tool.uv.sources]
-# clinical-state-protocol = { path = "..", editable = true }
+# clinical-state = { path = "..", editable = true }
 # ///
 """Deep Agents: the Snapshot is a set of files under /clinical/, next to the product's own state."""
 

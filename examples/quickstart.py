@@ -1,11 +1,11 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "clinical-state-protocol",
+#     "clinical-state",
 # ]
 #
 # [tool.uv.sources]
-# clinical-state-protocol = { path = "..", editable = true }
+# clinical-state = { path = "..", editable = true }
 # ///
 """Quickstart: the same question at 10:00 and at 11:00 gets two different answers."""
 

@@ -22,7 +22,7 @@ jobs:
       - run: uv build
       - run: uvx twine check --strict dist/*
       - name: Verify tag matches package version
-        run: test -f "dist/clinical_state_protocol-${GITHUB_REF_NAME#v}-py3-none-any.whl"
+        run: test -f "dist/clinical_state-${GITHUB_REF_NAME#v}-py3-none-any.whl"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/p/clinical-state-protocol
+      url: https://pypi.org/p/clinical-state
     permissions:
       id-token: write
     steps:

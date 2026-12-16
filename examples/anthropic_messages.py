@@ -1,12 +1,12 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "clinical-state-protocol",
+#     "clinical-state",
 #     "anthropic>=0.80",
 # ]
 #
 # [tool.uv.sources]
-# clinical-state-protocol = { path = "..", editable = true }
+# clinical-state = { path = "..", editable = true }
 # ///
 """Anthropic Messages API: the Snapshot becomes the content blocks of one user message."""
 

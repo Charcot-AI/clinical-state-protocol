@@ -399,7 +399,7 @@ wheels = [
 ]
 
 [[package]]
-name = "clinical-state-protocol"
+name = "clinical-state"
 version = "0.2.0"
 source = { editable = "." }
 
@@ -414,7 +414,7 @@ mcp = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "clinical-state-protocol", extra = ["fhir-server", "mcp"] },
+    { name = "clinical-state", extra = ["fhir-server", "mcp"] },
     { name = "jsonschema", extra = ["format"] },
     { name = "pytest" },
     { name = "ruff" },
@@ -439,7 +439,7 @@ provides-extras = ["fhir-server", "mcp"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "clinical-state-protocol", extras = ["fhir-server", "mcp"] },
+    { name = "clinical-state", extras = ["fhir-server", "mcp"] },
     { name = "jsonschema", extras = ["format"], specifier = ">=4.23,<5" },
     { name = "pytest", specifier = ">=8.3,<9" },
     { name = "ruff", specifier = ">=0.17.7" },
