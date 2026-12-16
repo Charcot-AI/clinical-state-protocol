@@ -160,3 +160,18 @@ The design follows the HL7 [AI Transparency on FHIR](https://hl7.org/fhir/uv/ait
 | `entity.role` is `source` or `derivation`. | R5 has no `derivation`; every entry is `source`. |
 | `entity.what` references a FHIR resource. | A Snapshot and a file are not FHIR resources, so `entity.what` holds an identifier with the digest. |
 | The profile URL is set in `meta.profile`. | No profile URL is set. |
+
+## Glossary
+
+Each term of the contract has an established name elsewhere.
+
+| CSP term | Established name |
+| --- | --- |
+| `validTime` | Valid time in bitemporal databases (Snodgrass; SQL:2011). |
+| `availableAt` | Transaction time as the reader sees it; point-in-time correctness in machine learning. |
+| `asOf` | The `AS OF` query of SQL:2011. |
+| Leakage | Temporal leakage (Kapoor and Narayanan). |
+| Turn | An activity in W3C PROV: `input` is `used`, `output` is `wasGeneratedBy`, `producer` is `wasAssociatedWith`. |
+| Receipt | A receipt as in transparency logs (IETF SCITT). |
+| `purposeOfUse` | HL7 PurposeOfUse. |
+| Oracle | A test oracle. |
