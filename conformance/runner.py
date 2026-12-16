@@ -97,6 +97,11 @@ def _compare_items(actual, expected):
             if _contains(item, target):
                 recalled.add(key)
         seen.add(key)
+    # Order is part of the contract: it fixes the snapshot digest.
+    order = [identity(item) for item in expected]
+    leaked |= [key for key in map(identity, actual) if key in permitted] != [
+        key for key in order if key in seen
+    ]
     return leaked, len(recalled)
 
 

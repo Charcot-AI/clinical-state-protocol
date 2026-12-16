@@ -163,6 +163,18 @@ def test_runner_detects_existence_leaks(side_channel):
     assert result["cases"]["at-release"]["leakage"]
 
 
+def test_runner_detects_items_out_of_order():
+    def implementation(request, source):
+        response = expected_response(request, source)
+        response.get("items", []).reverse()
+        return response
+
+    result = run(implementation)
+    assert not result["passed"]
+    assert result["cases"]["at-release"]["leakage"]
+    assert result["recall"] == 1
+
+
 def test_fhir_source_gives_no_sign_of_a_restricted_report():
     sources = {case["id"]: source for case, _, source, _ in CASES}
     pairs = [(case["id"], case["sameResponseAs"]) for case, *_ in CASES if "sameResponseAs" in case]
