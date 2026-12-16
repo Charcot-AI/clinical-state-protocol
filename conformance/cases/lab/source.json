@@ -11,12 +11,12 @@
       "patient/Observation.rs"
     ],
     "historicalTypesByPurpose": {
-      "TREAT": [
+      "http://terminology.hl7.org/CodeSystem/v3-ActReason|TREAT": [
         "ServiceRequest",
         "Observation",
         "DiagnosticReport"
       ],
-      "HRESCH": [
+      "http://terminology.hl7.org/CodeSystem/v3-ActReason|HRESCH": [
         "ServiceRequest"
       ]
     },

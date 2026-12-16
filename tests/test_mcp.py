@@ -12,19 +12,18 @@ from csp.fhir import Records
 from csp.mcp import READ_TOOL_NAME, TOOL_NAME, create_http_app, create_mcp_server
 from tests.mcp_client import RESOURCE_SERVER_URL, call_tool, list_tools, token
 
+ACT_REASON = "http://terminology.hl7.org/CodeSystem/v3-ActReason"
+TREAT = f"{ACT_REASON}|TREAT"
 LAB = load_corpus(CASES / "lab")
 REQUEST = {
     "subject": "Patient/example",
-    "purposeOfUse": {
-        "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
-        "code": "TREAT",
-    },
+    "purpose": TREAT,
     "projection": {"id": "lab", "version": "1"},
     "asOf": "2026-01-01T11:00:00Z",
     "types": ["ServiceRequest", "Observation", "DiagnosticReport"],
 }
 RESOURCES = [item["content"] for item in LAB["history"]]
-GRANT = {"patient": "Patient/example", "purposes": ["TREAT"]}
+GRANT = {"patient": "Patient/example", "purposes": [TREAT]}
 
 
 class Clinic:
@@ -103,7 +102,7 @@ def test_token_for_another_time_or_server_is_rejected_before_the_source(access_t
 
 @pytest.mark.parametrize(
     "claims",
-    [{**GRANT, "patient": "Patient/other"}, {**GRANT, "purposes": ["HRESCH"]}],
+    [{**GRANT, "patient": "Patient/other"}, {**GRANT, "purposes": [f"{ACT_REASON}|HRESCH"]}],
     ids=["other-patient", "other-purpose"],
 )
 def test_grant_for_another_patient_or_purpose_reads_nothing(claims):

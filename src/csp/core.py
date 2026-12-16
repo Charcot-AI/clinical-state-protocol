@@ -18,7 +18,7 @@ _REQUEST = {
     "context",
     "types",
     "validTime",
-    "purposeOfUse",
+    "purpose",
     "projection",
 }
 
