@@ -26,22 +26,35 @@ def test_lab_examples_match_contract(contract):
         validator.validate(case[part])
 
 
-@pytest.mark.parametrize("field", ["asOf", "purposeOfUse", "projection"])
-def test_request_requires_cutoff_purpose_and_projection(field):
-    request = read_json("examples/lab.json")["beforeRelease"]["request"]
-    schema = read_json("schemas/request.schema.json")
-    del request[field]
+def test_request_needs_no_member_but_rejects_an_unknown_one():
+    validator = Draft202012Validator(read_json("schemas/request.schema.json"))
 
-    assert not Draft202012Validator(schema).is_valid(request)
+    assert validator.is_valid({})
+    assert not validator.is_valid({"type": ["page"]})
+
+
+def test_item_needs_only_identity_and_availability_and_accepts_extra_members():
+    validator = Draft202012Validator(read_json("schemas/snapshot.schema.json"))
+    item = {"reference": "files/ward-map", "version": "1", "availableAt": "2025-11-20T12:00:00Z"}
+
+    def valid(item):
+        return validator.is_valid(
+            {"version": "0.2.0", "asOf": item.get("availableAt"), "items": [item]}
+        )
+
+    assert valid(item)
+    assert valid(item | {"author": "ward clerk"})
+    for member in item:
+        assert not valid({key: value for key, value in item.items() if key != member})
 
 
 def test_lab_examples_show_result_only_after_release():
     cases = read_json("examples/lab.json")
     before = cases["beforeRelease"]["snapshot"]
     released = cases["atRelease"]["snapshot"]
-    order, result = released["evidence"]
+    order, result = released["items"]
 
-    assert before["evidence"] == [order]
+    assert before["items"] == [order]
     assert result["validTime"] < before["asOf"] < result["availableAt"] == released["asOf"]
 
     for case in cases.values():
@@ -50,15 +63,15 @@ def test_lab_examples_show_result_only_after_release():
         payload = json.dumps(snapshot, separators=(",", ":")).encode("utf-8")
 
         assert sha256(payload).hexdigest() == receipt["bytesDigest"]
-        assert receipt["artifacts"] == [
+        assert receipt["items"] == [
             {
                 "reference": item["reference"],
                 "version": item["version"],
                 "digest": sha256(
-                    json.dumps(item["resource"], sort_keys=True, separators=(",", ":")).encode(
-                        "utf-8"
-                    )
+                    json.dumps(
+                        {"content": item["content"]}, sort_keys=True, separators=(",", ":")
+                    ).encode("utf-8")
                 ).hexdigest(),
             }
-            for item in snapshot["evidence"]
+            for item in snapshot["items"]
         ]

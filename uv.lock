@@ -187,29 +187,36 @@ wheels = [
 
 [[package]]
 name = "clinical-state-protocol"
-version = "0.1.0"
+version = "0.2.0"
 source = { virtual = "." }
-dependencies = [
+
+[package.optional-dependencies]
+fhir-server = [
     { name = "httpx" },
-    { name = "jsonschema", extra = ["format"] },
+]
+mcp = [
     { name = "mcp" },
 ]
 
 [package.dev-dependencies]
 dev = [
+    { name = "clinical-state-protocol", extra = ["fhir-server", "mcp"] },
+    { name = "jsonschema", extra = ["format"] },
     { name = "pytest" },
     { name = "ruff" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "httpx", specifier = ">=0.27,<1" },
-    { name = "jsonschema", extras = ["format"], specifier = ">=4.23,<5" },
-    { name = "mcp", specifier = ">=2.3.0" },
+    { name = "httpx", marker = "extra == 'fhir-server'", specifier = ">=0.27,<1" },
+    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.3.0" },
 ]
+provides-extras = ["fhir-server", "mcp"]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "clinical-state-protocol", extras = ["fhir-server", "mcp"] },
+    { name = "jsonschema", extras = ["format"], specifier = ">=4.23,<5" },
     { name = "pytest", specifier = ">=8.3,<9" },
     { name = "ruff", specifier = ">=0.17.7" },
 ]

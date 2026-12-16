@@ -1,26 +1,38 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Request",
-  "description": "Requests evidence for a single patient at a decision time. Authentication and authorization are evaluated outside this schema.",
+  "description": "Asks what could be read at a decision time. Every member is optional, and unknown members are rejected so that a misspelled filter is never ignored.",
   "type": "object",
   "properties": {
     "version": {
-      "const": "0.1.0"
-    },
-    "patient": {
-      "type": "string",
-      "pattern": "^Patient/[A-Za-z0-9.-]{1,64}$"
-    },
-    "encounter": {
-      "type": "string",
-      "pattern": "^Encounter/[A-Za-z0-9.-]{1,64}$"
+      "const": "0.2.0"
     },
     "asOf": {
       "type": "string",
-      "format": "date-time"
+      "format": "date-time",
+      "description": "Decision cutoff. When absent, the instant of the query is used."
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Keep only items about this subject, compared as an exact string."
+    },
+    "context": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Keep only items in this grouping, such as an encounter."
+    },
+    "types": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Keep only items of these types."
     },
     "validTime": {
-      "description": "Clinical window with inclusive start and exclusive end.",
       "type": "object",
       "properties": {
         "start": {
@@ -36,23 +48,8 @@
         "start",
         "end"
       ],
-      "additionalProperties": false
-    },
-    "filters": {
-      "type": "object",
-      "properties": {
-        "resourceTypes": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "minItems": 1,
-          "uniqueItems": true
-        }
-      },
-      "required": [],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Window over valid time with inclusive start and exclusive end."
     },
     "purposeOfUse": {
       "type": "object",
@@ -70,7 +67,8 @@
         "system",
         "code"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Reason for access. The source decides whether to require it."
     },
     "projection": {
       "type": "object",
@@ -82,25 +80,15 @@
         "version": {
           "type": "string",
           "minLength": 1
-        },
-        "deidentification": {
-          "const": "none"
         }
       },
       "required": [
         "id",
-        "version",
-        "deidentification"
+        "version"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "View of the content that the source is asked to apply."
     }
   },
-  "required": [
-    "version",
-    "patient",
-    "asOf",
-    "purposeOfUse",
-    "projection"
-  ],
   "additionalProperties": false
 }

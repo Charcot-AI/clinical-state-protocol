@@ -1,15 +1,20 @@
 [project]
 name = "clinical-state-protocol"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.10"
-dependencies = [
-    "httpx>=0.27,<1",
-    "jsonschema[format]>=4.23,<5",
-    "mcp>=2.3.0",
-]
+dependencies = []
+
+[project.optional-dependencies]
+fhir-server = ["httpx>=0.27,<1"]
+mcp = ["mcp>=2.3.0"]
 
 [dependency-groups]
-dev = ["pytest>=8.3,<9", "ruff>=0.17.7"]
+dev = [
+    "clinical-state-protocol[fhir-server,mcp]",
+    "jsonschema[format]>=4.23,<5",
+    "pytest>=8.3,<9",
+    "ruff>=0.17.7",
+]
 
 [tool.ruff]
 line-length = 100
