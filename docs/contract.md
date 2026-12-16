@@ -73,7 +73,7 @@ The query stops with `historyUnavailable` when the source's coverage cut is earl
 
 Each digest is a 64-character lowercase hexadecimal string. **Canonicalization** fixes how data is serialized for hashing. The local `csp-jcs-v1` implementation follows [RFC 8785 JSON Canonicalization Scheme (JCS)](https://www.rfc-editor.org/rfc/rfc8785.html) rules for JSON structure, with a number rule that preserves fraction and exponent spellings in the original JSON. For example, `2.00` keeps its [FHIR decimal precision](https://hl7.org/fhir/R5/datatypes.html#decimal) and hashes differently from `2`. Supply the original JSON to preserve that distinction.
 
-Items and the Receipt accept extra fields, and the digests cover them. The Request and the Snapshot envelope reject them. Schema validation checks shape. Authorization, coverage verification, and digest verification are separate. The [lab example](../examples/lab.json) contains all three objects.
+The Snapshot, its items and the Receipt accept extra fields, and the digests cover them. The Request rejects them, so a misspelled filter is not silently ignored. Schema validation checks shape. Authorization, coverage verification, and digest verification are separate. The [lab example](../examples/lab.json) contains all three objects.
 
 ## The FHIR R5 profile fills the envelope
 

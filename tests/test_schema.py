@@ -38,9 +38,8 @@ def test_item_needs_only_identity_and_availability_and_accepts_extra_members():
     item = {"reference": "files/ward-map", "version": "1", "availableAt": "2025-11-20T12:00:00Z"}
 
     def valid(item):
-        return validator.is_valid(
-            {"version": "0.2.0", "asOf": item.get("availableAt"), "items": [item]}
-        )
+        snapshot = {"version": "0.2.0", "asOf": item.get("availableAt"), "items": [item]}
+        return validator.is_valid(snapshot) and validator.is_valid(snapshot | {"note": "x"})
 
     assert valid(item)
     assert valid(item | {"author": "ward clerk"})
