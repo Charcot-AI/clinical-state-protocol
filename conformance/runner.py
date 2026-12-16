@@ -17,7 +17,9 @@ CASES = ROOT / "conformance" / "cases"
 
 def validator(name):
     """Return the validator of one contract schema, with its formats checked."""
-    schema = json.loads((ROOT / "schemas" / f"{name}.schema.json").read_text(encoding="utf-8"))
+    schema = json.loads(
+        (ROOT / "src" / "csp" / "schemas" / f"{name}.schema.json").read_text(encoding="utf-8")
+    )
     Draft202012Validator.check_schema(schema)
     return Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
 

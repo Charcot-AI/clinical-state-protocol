@@ -31,7 +31,7 @@ The output starts with:
 
 To score your implementation, put its module on the Python import path and replace `conformance.oracle:expected_response` with its path in `module:callable` form. The callable takes two JSON objects, `(request, source)`, and returns a [Snapshot](contract.md#the-snapshot-holds-the-authorized-projection) or exactly `{"code": "historyUnavailable"}`. No credentials are needed.
 
-The request follows the [Request schema](../schemas/request.schema.json). The second argument is synthetic source data, not a protocol object:
+The request follows the [Request schema](../src/csp/schemas/request.schema.json). The second argument is synthetic source data, not a protocol object:
 
 | Member | Meaning |
 | --- | --- |

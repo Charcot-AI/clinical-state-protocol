@@ -32,10 +32,6 @@ examples = [
 [tool.hatch.build.targets.wheel]
 packages = ["src/csp"]
 
-# The MCP binding validates against the request schema, so a wheel carries the schemas.
-[tool.hatch.build.targets.wheel.force-include]
-"schemas" = "csp/schemas"
-
 [tool.ruff]
 line-length = 100
 

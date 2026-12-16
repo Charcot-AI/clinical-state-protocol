@@ -10,7 +10,7 @@ The absence of the result at 10:00 means something only when the source can show
 
 ## The Request sets the cutoff and the view
 
-[Request schema](../schemas/request.schema.json)
+[Request schema](../src/csp/schemas/request.schema.json)
 
 No field is required: `{}` asks for everything the caller can read now. The Request rejects unknown fields, so a misspelled filter is an error and is never ignored.
 
@@ -30,7 +30,7 @@ No field is required: `{}` asks for everything the caller can read now. The Requ
 
 ## The Snapshot holds the authorized projection
 
-[Snapshot schema](../schemas/snapshot.schema.json)
+[Snapshot schema](../src/csp/schemas/snapshot.schema.json)
 
 | Field | Required? | Meaning |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ In Python, `csp.read(request, source, digest, *, now=None)` returns `bytes` or r
 
 ## The Receipt separates the snapshot from delivered bytes
 
-[Receipt schema](../schemas/receipt.schema.json)
+[Receipt schema](../src/csp/schemas/receipt.schema.json)
 
 | Field | Required? | Meaning |
 | --- | --- | --- |
@@ -114,7 +114,7 @@ A **projection** is a versioned list of the fields to keep after authorization. 
 
 ## The Turn links what was received to what was produced
 
-[Turn schema](../schemas/turn.schema.json)
+[Turn schema](../src/csp/schemas/turn.schema.json)
 
 A **Turn** records one step of an agent: the Snapshots it received, the attachments it read, and the items it produced. The protocol does not store it. The caller keeps it, and the source saves the output.
 
