@@ -90,4 +90,4 @@ The [FHIR profile](../src/csp/fhir.py) sets `Snapshot.profile` to `http://hl7.or
 | `availableAt` | `meta.lastUpdated`; for an `Observation`, the later of `meta.lastUpdated` and `issued` |
 | `withdrawn` | `status` is `entered-in-error`, or the version is a deletion in the server history |
 
-The profile's sources apply SMART scopes, security labels, and the requested projection before the core sees an item.
+The profile's sources apply SMART scopes, security labels, and the requested projection before the core sees an item. A source that holds projections refuses an `id` or `version` it does not hold, so the Receipt names the rule that was applied.
