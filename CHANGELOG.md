@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- A dataset item may carry `availability`, `recorded` or `assumed`. `csp.json.availability` is optional and gives the default for the items that do not carry it. The Snapshot shows the member and the Receipt marks each assumed item.
+- A dataset item may carry `availability`, `recorded` or `assumed`. `csp.json.availability` is optional: `assumed` marks the items that do not carry the member, and `recorded` is the same as no default. The Snapshot shows the member and the Receipt marks each assumed item.
 - `counts` is optional in `csp.json`. When present, a reader checks items, attachments, and samples.
-- An optional `coverage.jsonl` declares a cut per subject. `csp.json.cut` applies to the other subjects, and a request with no subject is answered up to the earliest cut.
+- An optional `coverage.jsonl` declares a cut per subject. `csp.json.cut` applies to the other subjects, and a request with no subject is answered under what every declaration shares: the earliest cut, the common types, and the overlap of the windows.
 - A sample may hold a recorded `turn`. The `cohort` conformance cases cover these members.
 - `docs/dataset.md` describes what a reader can do with a dataset instead of a list of uses.
 - The Request carries `purpose`, a nonempty string that the source compares, in place of `purposeOfUse`. The FHIR profile writes it as a token, `system|code`, and keys `historical_types_by_purpose` and the `purposes` claim by the whole token.

@@ -81,7 +81,7 @@ In Python, `csp.read(request, source, digest, *, now=None)` returns `bytes` or r
 | `coverage` | No | The history coverage the source declared. |
 | `coverage.cut` | Yes | Date-time through which the source can reconstruct its history. |
 | `coverage.source`, `coverage.channel`, `coverage.manifestVersion` | No | Nonempty source, channel, and manifest version strings. |
-| `coverage.subject`, `coverage.types`, `coverage.window` | No | Limits of the coverage. A request must stay inside each declared limit. |
+| `coverage.subject`, `coverage.types`, `coverage.window` | No | Limits of the coverage. A request must stay inside each declared limit. A source that holds a declaration per subject answers a request with no `subject` under what all of them share: the earliest cut, the common types, and the overlap of the windows. |
 | `bytesDigest` | No | SHA-256 of the exact payload bytes at the declared delivery stage. |
 | `delivery` | No | Description of the payload at delivery. |
 | `delivery.mediaType`, `delivery.stage` | Yes | Nonempty strings, for example `application/json` and `response-body`. |

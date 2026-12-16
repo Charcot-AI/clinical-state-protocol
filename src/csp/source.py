@@ -92,7 +92,15 @@ class Source:
             if subject in subjects:
                 raise ValueError("Two coverage lines name the same subject")
             subjects.add(subject)
-            instant(declaration.get("cut"))
+            cut = declaration.get("cut")
+            instant(cut)
+            types = declaration.get("types", [""])
+            if not isinstance(types, list) or not types:
+                raise ValueError("A coverage line that limits types names at least one")
+            window = declaration.get("window", {"start": cut, "end": cut})
+            bounds = window if isinstance(window, dict) else {}
+            instant(bounds.get("start"))
+            instant(bounds.get("end"))
 
     def add(
         self,
@@ -151,21 +159,39 @@ class Source:
             declaration["profile"] = self.profile
         # Copies, so a caller that edits a Snapshot does not rewrite the history.
         items = deepcopy(self.items)
-        if self.availability is not None:
+        # A recorded default says what an unmarked item already means.
+        if self.availability == "assumed":
             for item in items:
-                item.setdefault("availability", self.availability)
+                item.setdefault("availability", "assumed")
         return items, declaration
 
     def _coverage(self, subject):
         cut = self.cut or self._clock()
         if subject is None:
-            # The request spans every subject, so the history answers up to the earliest cut.
-            cuts = [cut, *(declaration["cut"] for declaration in self.coverage)]
-            return {"cut": min(cuts, key=instant)}
+            return self._shared(cut)
         for declaration in self.coverage:
             if declaration["subject"] == subject:
                 return deepcopy(declaration)
         return {"cut": cut}
+
+    def _shared(self, cut):
+        """Return what every declared coverage has in common, for a request that names no subject."""
+        cuts = [cut, *(declaration["cut"] for declaration in self.coverage)]
+        shared = {"cut": min(cuts, key=instant)}
+        limits = [declaration["types"] for declaration in self.coverage if "types" in declaration]
+        if limits:
+            # No common type leaves an empty list, which no request stays inside.
+            shared["types"] = [kind for kind in limits[0] if all(kind in limit for limit in limits)]
+        windows = [
+            declaration["window"] for declaration in self.coverage if "window" in declaration
+        ]
+        if windows:
+            # Windows that do not overlap leave a start after the end, which spans no request.
+            shared["window"] = {
+                "start": max((window["start"] for window in windows), key=instant),
+                "end": min((window["end"] for window in windows), key=instant),
+            }
+        return shared
 
     def open(self, digest):
         """Return the bytes of a file by its SHA-256 hex digest."""

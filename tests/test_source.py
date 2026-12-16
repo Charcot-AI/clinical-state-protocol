@@ -379,6 +379,26 @@ def test_dataset_without_availability_leaves_items_unmarked(tmp_path):
     assert "availability" not in receipt["items"][0]
 
 
+def test_recorded_default_gives_the_snapshot_of_a_dataset_without_default(tmp_path):
+    source = csp.Source(clock=lambda: NOON)
+    source.add("notes/a", text="a", available_at="2026-01-01T09:00:00Z")
+    source.add("notes/b", text="b", available_at="2026-01-01T10:00:00Z", availability="recorded")
+    directory = saved(tmp_path, source)
+    plain = csp.query({"asOf": NOON}, csp.Source(directory))
+    edit_manifest(directory, availability="recorded")
+
+    opened = csp.Source(directory)
+    snapshot, receipt = csp.query({"asOf": NOON}, opened)
+
+    assert (snapshot, receipt) == plain
+    assert opened.items == source.items
+    # Only the item that states its own mark shows it.
+    assert [item.get("availability") for item in snapshot["items"]] == [None, "recorded"]
+    assert all("availability" not in entry for entry in receipt["items"])
+    opened.save(tmp_path / "again")
+    assert csp.Source(tmp_path / "again").items == source.items
+
+
 @pytest.mark.parametrize("place", ["manifest", "item"])
 def test_unknown_availability_is_refused(tmp_path, place):
     source = csp.Source(clock=lambda: NOON)
@@ -524,6 +544,93 @@ def test_request_without_subject_stops_at_the_earliest_subject_cut(tmp_path):
     assert csp.query({"asOf": EARLY}, source)[1]["coverage"] == {"cut": EARLY}
     with pytest.raises(csp.HistoryUnavailable):
         csp.query({"asOf": CUT}, source)
+
+
+def window(start, end):
+    return {"start": f"2026-01-{start:02}T00:00:00Z", "end": f"2026-01-{end:02}T00:00:00Z"}
+
+
+@pytest.mark.parametrize("held", ["memory", "disk"])
+def test_request_without_subject_is_answered_inside_what_every_line_covers(tmp_path, held):
+    source = csp.Source()
+    source.cut = CUT
+    source.coverage = [
+        {"subject": "patients/a", "cut": LATE, "types": ["note", "result"], "window": window(1, 9)},
+        {"subject": "patients/b", "cut": LATE, "types": ["result", "note", "order"]},
+        {"subject": "patients/c", "cut": LATE, "window": window(3, 12)},
+    ]
+    source.add("notes/a", text="a", type="note", subject="patients/a", available_at=EARLY)
+    if held == "disk":
+        source = csp.Source(saved(tmp_path, source))
+    inside = {"asOf": CUT, "types": ["note"], "validTime": window(3, 9)}
+
+    _, receipt = csp.query(inside, source)
+
+    assert receipt["coverage"] == {
+        "cut": CUT,
+        "types": ["note", "result"],
+        "window": window(3, 9),
+    }
+    validator("receipt").validate(receipt)
+    for beyond in (
+        inside | {"types": ["note", "order"]},
+        inside | {"validTime": window(2, 9)},
+        inside | {"validTime": window(3, 10)},
+        {"asOf": CUT, "types": ["note"]},
+        {"asOf": CUT, "validTime": window(3, 9)},
+    ):
+        with pytest.raises(csp.HistoryUnavailable):
+            csp.query(beyond, source)
+
+
+@pytest.mark.parametrize(
+    "first,second",
+    [
+        ({"types": ["note"]}, {"types": ["result"]}),
+        ({"window": window(1, 3)}, {"window": window(5, 9)}),
+        ({"window": window(1, 3)}, {"window": window(3, 9)}),
+    ],
+    ids=["no-common-type", "windows-apart", "windows-that-touch"],
+)
+def test_request_without_subject_is_refused_when_the_lines_share_nothing(first, second):
+    source = csp.Source()
+    source.cut = CUT
+    source.coverage = [
+        {"subject": "patients/a", "cut": CUT} | first,
+        {"subject": "patients/b", "cut": CUT} | second,
+    ]
+    source.add(
+        "notes/a",
+        text="a",
+        type="note",
+        subject="patients/a",
+        valid_time="2026-01-02T00:00:00Z",
+        available_at=EARLY,
+    )
+    asked = {"asOf": EARLY, "types": ["note"], "validTime": window(1, 3)}
+
+    assert csp.query(asked | {"subject": "patients/a"}, source)[0]["items"]
+    for request_data in (asked, {"asOf": EARLY}, asked | {"types": ["result"]}):
+        with pytest.raises(csp.HistoryUnavailable):
+            csp.query(request_data, source)
+
+
+@pytest.mark.parametrize(
+    "limit",
+    [
+        {"types": []},
+        {"types": "note"},
+        {"window": {"start": EARLY}},
+        {"window": window(1, 3) | {"end": "x"}},
+    ],
+    ids=["no-type", "types-not-a-list", "window-without-end", "end-not-a-time"],
+)
+def test_coverage_line_with_an_unusable_limit_is_refused(tmp_path, limit):
+    source = csp.Source(clock=lambda: NOON)
+    source.coverage = [{"subject": "patients/a", "cut": CUT} | limit]
+
+    with pytest.raises(ValueError):
+        source.save(tmp_path / "dataset")
 
 
 def test_coverage_line_limits_the_types_of_its_subject(tmp_path):

@@ -31,7 +31,7 @@ The format names no use. Auditing a past decision reruns the request of a record
 | `version` | Yes | Protocol version, `"0.2.0"`. |
 | `profile` | No | URI of the profile that the item content follows. It is copied to each Snapshot. |
 | `cut` | Yes | Date-time through which the history is complete. A request with a later `asOf` is refused with `historyUnavailable`. |
-| `availability` | No | The `availability` of the items that do not carry the member: `recorded` or `assumed`. |
+| `availability` | No | `recorded` or `assumed`. `assumed` marks every item that does not carry the member. `recorded` changes nothing: it is what an unmarked item means. |
 | `counts` | No | An object with `items`, `attachments`, and `samples`: the number of item versions, of files in `attachments/`, and of samples. A reader refuses a dataset in which any of the three differs. |
 
 ## `coverage.jsonl` gives a subject its own cut
@@ -49,13 +49,23 @@ A cohort rarely ends at one instant for everyone. Each line of the optional `cov
 {"subject": "patients/b", "cut": "2026-01-01T12:00:00Z"}
 ~~~
 
-A request for a listed subject is answered under that line. A request for any other subject is answered under `csp.json.cut`. A request with no `subject` reads every subject, so it is answered only when its `asOf` is not later than the earliest cut among `csp.json.cut` and the lines. A dataset without the file has one cut, the one in `csp.json`.
+A request for a listed subject is answered under that line. A request for any other subject is answered under `csp.json.cut`. A dataset without the file has one cut, the one in `csp.json`.
+
+A request with no `subject` reads every subject, so it is answered under what every declaration has in common:
+
+| Member | What the source declares |
+| --- | --- |
+| `cut` | The earliest cut among `csp.json.cut` and the lines. |
+| `types` | The types common to every line that declares `types`. A line without `types`, and `csp.json`, do not restrict. Omitted when no line declares it. |
+| `window` | The overlap of every declared window: the latest `start` and the earliest `end`. Omitted when no line declares it. |
+
+The declaration carries no `subject`, and the request must stay inside it as inside any coverage: when a line declares `types` the request names its `types`, and when a line declares `window` the request names a `validTime` interval. When the lines have no type in common, or their windows do not overlap, nothing is covered for every subject: the source declares an empty `types` list or a window whose `start` is not before its `end`, no request stays inside either, and every request with no `subject` is refused with `historyUnavailable`. Such a declaration never reaches a Receipt.
 
 ## Items and attachments are the history
 
 Each line of `items/*.jsonl` is one item version in the [item shape of the contract](contract.md#the-snapshot-holds-the-authorized-projection), including withdrawals.
 
-An item may carry `availability`: `recorded` when the source recorded its `availableAt`, `assumed` when a conversion derived it, for instance by copying the valid time. Any other value is refused. An item without the member takes `csp.json.availability`, and is `recorded` when the dataset declares none. The Snapshot shows the member on each item that has one, and the Receipt marks each `assumed` item. An assumed time does not support the visibility guarantee: nothing shows that the item was readable at its `availableAt`.
+An item may carry `availability`: `recorded` when the source recorded its `availableAt`, `assumed` when a conversion derived it, for instance by copying the valid time. Any other value is refused. An item without the member is `assumed` when `csp.json.availability` says so, and `recorded` otherwise: a default of `recorded` is the same as no default, and gives the same Snapshot digest. The Snapshot shows the member on each item that states it and on each item the default marks `assumed`, and the Receipt marks each `assumed` item. An assumed time does not support the visibility guarantee: nothing shows that the item was readable at its `availableAt`.
 
 A file in `attachments/` is named by the lowercase hexadecimal SHA-256 of its bytes, the `digest` of the attachment descriptors that list it. An item may describe a file whose bytes the dataset does not hold.
 
