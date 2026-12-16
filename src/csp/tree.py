@@ -5,6 +5,7 @@ import re
 
 from csp.source import MEDIA_TYPES
 
+_INDEX = "README.md"
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
 
 
@@ -42,7 +43,11 @@ def text(snapshot):
 def _relative(reference):
     """Turn a reference into a relative path that cannot leave its directory."""
     parts = [_UNSAFE.sub("_", part) for part in reference.split("/")]
-    return "/".join(part for part in parts if part.strip(".")) or "_"
+    parts = [part for part in parts if part.strip(".")] or ["_"]
+    # The index keeps its name, so no item may need a directory called like it.
+    if parts[0] == _INDEX and len(parts) > 1:
+        parts[0] = f"{_INDEX}-2"
+    return "/".join(parts)
 
 
 def _claim(taken, stem, extension):
@@ -64,7 +69,7 @@ def _directories(stems):
 def tree(snapshot, source, *, prefix="/clinical/"):
     """Return the Snapshot as files under `prefix`: an index, the items, and their files."""
     prefix = prefix if prefix.endswith("/") else f"{prefix}/"
-    index = f"{prefix}README.md"
+    index = f"{prefix}{_INDEX}"
     stems = [prefix + _relative(item["reference"]) for item in snapshot["items"]]
     files, taken, paths = {index: ""}, {index} | _directories(stems), {}
     # A source without files has no `open`; its items are still delivered.

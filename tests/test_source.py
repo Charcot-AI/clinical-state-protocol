@@ -242,6 +242,19 @@ def test_tree_keeps_a_file_apart_from_a_directory_of_the_same_name():
     }
 
 
+def test_tree_keeps_the_index_apart_from_items_named_like_it():
+    source = csp.Source(clock=lambda: NOON)
+    for reference in ("README.md", "README", "README.md/addendum", "README.md-2/addendum"):
+        source.add(reference, text=reference)
+    snapshot, _ = csp.query({"asOf": NOON}, source)
+
+    files = csp.tree(snapshot, source)
+
+    assert files["/clinical/README.md"].startswith("State as of")
+    assert len(files) == 5
+    assert not any(a != b and b.startswith(f"{a}/") for a in files for b in files)
+
+
 def test_snapshot_edit_does_not_rewrite_the_history():
     source = csp.Source(clock=lambda: NOON)
     source.add("notes/a", content={"note": "first"})
