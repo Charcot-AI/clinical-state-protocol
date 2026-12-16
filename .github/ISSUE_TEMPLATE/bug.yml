@@ -1,0 +1,33 @@
+name: Report a bug
+description: Describe a reproducible problem.
+title: "[Bug]: "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: Do not include personal or health information. Use synthetic examples.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Include the minimal steps to reproduce.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: CSP version
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+    validations:
+      required: true
