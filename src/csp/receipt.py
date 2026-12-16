@@ -60,6 +60,11 @@ def _digest(value):
     return sha256(_serialize(value).encode("utf-8")).hexdigest()
 
 
+def item_digest(item):
+    """Hash what one version shows: its content and its files."""
+    return _digest({key: item[key] for key in _HASHED if key in item})
+
+
 def canonicalize(snapshot_json: str | bytes) -> bytes:
     """Apply csp-jcs-v1: RFC 8785, with fractions and exponents emitted as written."""
     return _serialize(_parse_json(snapshot_json)).encode("utf-8")
@@ -92,7 +97,7 @@ def build_receipt(
                 "reference": item["reference"],
                 "version": item["version"],
                 # The files of a version are part of what was shown.
-                "digest": _digest({key: item[key] for key in _HASHED if key in item}),
+                "digest": item_digest(item),
             }
             for item in snapshot["items"]
         ],

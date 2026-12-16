@@ -9,6 +9,7 @@ from jsonschema import Draft202012Validator
 from .oracle import REFUSAL, expected_response
 
 ROOT = Path(__file__).resolve().parents[1]
+CASES = ROOT / "conformance" / "cases"
 
 
 def _validator(name):
@@ -46,17 +47,45 @@ def _readable(corpus, request, source):
     return source | {"history": items, "profile": declaration["profile"]}
 
 
-def load_corpora():
-    """Read the case files; nothing else knows how they are laid out on disk."""
-    for path in sorted((ROOT / "conformance" / "cases").glob("*.json")):
-        yield json.loads(path.read_text(encoding="utf-8"))
+def _lines(directory):
+    """Read every JSON Lines file of a directory, in file name order."""
+    return [
+        json.loads(line)
+        for path in sorted(directory.glob("*.jsonl"))
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
 
 
-def load_cases():
+def load_corpus(directory):
+    """Read one case set, a dataset directory; nothing else knows how it is laid out on disk."""
+    manifest = json.loads((directory / "csp.json").read_text(encoding="utf-8"))
+    source = {"coverage": {"cut": manifest["cut"]}}
+    # What a case source declares beyond the dataset: extra coverage members and access rules.
+    extra = directory / "source.json"
+    if extra.is_file():
+        source = _merge(source, json.loads(extra.read_text(encoding="utf-8")))
+    corpus = {
+        "source": source,
+        "history": _lines(directory / "items"),
+        "cases": _lines(directory / "samples"),
+    }
+    if "profile" in manifest:
+        corpus["profile"] = manifest["profile"]
+    return corpus
+
+
+def load_corpora(root=CASES):
+    """Yield every case set under a directory."""
+    for manifest in sorted(root.glob("*/csp.json")):
+        yield load_corpus(manifest.parent)
+
+
+def load_cases(root=CASES):
     """Yield each case with its request, its source, and the versions the source holds."""
-    for corpus in load_corpora():
+    for corpus in load_corpora(root):
         for case in corpus["cases"]:
-            request = _merge(corpus["request"], case.get("request", {}))
+            request = case["request"]
             source = _merge(
                 corpus["source"] | {"history": corpus["history"]}, case.get("source", {})
             )

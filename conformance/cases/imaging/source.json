@@ -1,0 +1,46 @@
+{
+  "coverage": {
+    "source": "synthetic-record",
+    "channel": "clinician-portal",
+    "manifestVersion": "1",
+    "subject": "Patient/example"
+  },
+  "access": {
+    "scopes": [
+      "patient/ImagingStudy.rs",
+      "patient/DiagnosticReport.rs",
+      "patient/DocumentReference.rs",
+      "patient/Observation.rs"
+    ],
+    "historicalTypesByPurpose": {
+      "TREAT": [
+        "ImagingStudy",
+        "DiagnosticReport",
+        "DocumentReference",
+        "Observation"
+      ]
+    },
+    "projections": {
+      "imaging": [
+        "resourceType",
+        "id",
+        "meta",
+        "status",
+        "code",
+        "type",
+        "subject",
+        "encounter",
+        "context",
+        "started",
+        "effectiveDateTime",
+        "issued",
+        "period",
+        "date",
+        "study",
+        "description",
+        "conclusion",
+        "valueQuantity"
+      ]
+    }
+  }
+}
