@@ -1,12 +1,15 @@
+import json
+from base64 import b64encode
 from copy import deepcopy
+from hashlib import sha256
 from pathlib import Path
 
 import httpx
 import pytest
 
 from conformance.runner import CASES, load_corpus
-from csp import HistoryUnavailable, query
-from csp.fhir import Records, Server
+from csp import HistoryUnavailable, NotFound, query, read
+from csp.fhir import Records, Server, to_item
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://fhir.example.test/fhir"
@@ -428,3 +431,165 @@ def test_server_credentials_stay_out_of_errors_and_logs(server, caplog):
     for output in (str(refusal.value), caplog.text):
         assert secret not in output
         assert "authorization" not in output.lower()
+
+
+PRELIMINARY, FINAL, SIGNED = (
+    b"%PDF-1.4 synthetic preliminary report",
+    b"%PDF-1.4 synthetic final report",
+    b"%PDF-1.4 synthetic signed report",
+)
+DISCHARGE, RELEASE = "2026-01-01T16:00:00Z", "2026-01-02T08:00:00Z"
+
+
+def inline(data, media_type="application/pdf"):
+    return {"contentType": media_type, "data": b64encode(data).decode("ascii")}
+
+
+def digest(data):
+    return sha256(data).hexdigest()
+
+
+@pytest.fixture
+def filed(imaging):
+    """The imaging history, with a file on each report version and on its document."""
+    imaging["DiagnosticReport/chest-ct-report", "1"]["presentedForm"] = [inline(PRELIMINARY)]
+    imaging["DiagnosticReport/chest-ct-report", "2"]["presentedForm"] = [inline(FINAL)]
+    imaging["DocumentReference/chest-ct-report-document", "1"]["content"] = [
+        {"attachment": {**inline(SIGNED), "title": "Signed report"}}
+    ]
+    return imaging
+
+
+def records(filed, **grant):
+    return Records(list(filed.values()), COVERAGE, scopes=["patient/*.rs"], **grant)
+
+
+def at(as_of):
+    return {**REQUEST, "asOf": as_of}
+
+
+def test_profile_describes_each_file_and_keeps_its_bytes_out_of_the_item(filed):
+    report = to_item(filed["DiagnosticReport/chest-ct-report", "2"])
+    document = to_item(filed["DocumentReference/chest-ct-report-document", "1"])
+
+    assert report["attachments"] == [
+        {"mediaType": "application/pdf", "size": len(FINAL), "digest": digest(FINAL)}
+    ]
+    assert report["content"]["presentedForm"] == [{"contentType": "application/pdf"}]
+    assert document["attachments"][0]["digest"] == digest(SIGNED)
+    assert document["content"]["content"] == [
+        {"attachment": {"contentType": "application/pdf", "title": "Signed report"}}
+    ]
+    # The resource handed in keeps its bytes.
+    assert "data" in filed["DiagnosticReport/chest-ct-report", "2"]["presentedForm"][0]
+
+
+def test_file_encoded_across_lines_is_described_like_any_other(filed):
+    report = filed["DiagnosticReport/chest-ct-report", "2"]
+    encoded = report["presentedForm"][0]["data"]
+    report["presentedForm"][0]["data"] = f"{encoded[:8]}\r\n{encoded[8:]}\n"
+
+    item = to_item(report)
+
+    assert item["attachments"][0]["digest"] == digest(FINAL)
+    assert "data" not in item["content"]["presentedForm"][0]
+
+
+def test_file_held_elsewhere_is_not_described(filed):
+    report = filed["DiagnosticReport/chest-ct-report", "2"]
+    report["presentedForm"] = [{"contentType": "application/pdf", "url": "Binary/final-report"}]
+
+    item = to_item(report)
+
+    assert "attachments" not in item
+    assert item["content"] == report
+
+
+def test_snapshot_never_carries_the_bytes_of_a_file(filed):
+    snapshot, _ = query(at(RELEASE), records(filed))
+
+    payload = json.dumps(snapshot)
+    assert digest(FINAL) in payload
+    for data in (PRELIMINARY, FINAL, SIGNED):
+        assert inline(data)["data"] not in payload
+
+
+def test_final_report_file_is_not_readable_at_discharge(filed):
+    source = records(filed)
+
+    assert read(at(DISCHARGE), source, digest(PRELIMINARY)) == PRELIMINARY
+    assert read(at(RELEASE), source, digest(FINAL)) == FINAL
+    refusals = []
+    for request, wanted in [
+        (at(DISCHARGE), digest(FINAL)),
+        (at(RELEASE), digest(PRELIMINARY)),
+        (at(RELEASE), "0" * 64),
+    ]:
+        with pytest.raises(NotFound) as refusal:
+            read(request, source, wanted)
+        refusals.append(str(refusal.value))
+    assert len(set(refusals)) == 1
+
+
+def test_file_of_a_record_the_caller_may_not_read_is_not_found(filed):
+    report = filed["DiagnosticReport/chest-ct-report", "2"]
+    report["meta"]["security"] = [{"code": "R"}]
+
+    with pytest.raises(NotFound):
+        read(at(RELEASE), records(filed), digest(FINAL))
+    cleared = records(filed, claims={"allowed_security_labels": ["R"]})
+    assert read(at(RELEASE), cleared, digest(FINAL)) == FINAL
+
+
+def test_file_of_a_retracted_record_is_not_found(filed):
+    document = filed["DocumentReference/chest-ct-report-document", "1"]
+    retraction = deepcopy(document) | {"status": "entered-in-error"}
+    retraction["meta"] = {"versionId": "2", "lastUpdated": "2026-01-03T09:00:00Z"}
+    filed["DocumentReference/chest-ct-report-document", "2"] = retraction
+    source = records(filed)
+
+    assert read(at(RELEASE), source, digest(SIGNED)) == SIGNED
+    with pytest.raises(NotFound):
+        read(at("2026-01-03T09:00:00Z"), source, digest(SIGNED))
+
+
+def test_projection_that_drops_the_files_element_drops_the_files(filed):
+    kept = {"resourceType", "id", "meta", "status", "subject", "presentedForm"}
+    projections = {
+        "with-files": {"version": "1", "fields": sorted(kept)},
+        "without-files": {"version": "1", "fields": sorted(kept - {"presentedForm"})},
+    }
+    source = records(filed, projections=projections)
+
+    def asked(name):
+        projection = {"id": name, "version": "1"}
+        return {**at(RELEASE), "types": ["DiagnosticReport"], "projection": projection}
+
+    assert read(asked("with-files"), source, digest(FINAL)) == FINAL
+    snapshot, _ = query(asked("without-files"), source)
+    assert "attachments" not in snapshot["items"][0]
+    with pytest.raises(NotFound):
+        read(asked("without-files"), source, digest(FINAL))
+
+
+def test_changing_a_file_changes_the_item_and_snapshot_digests(filed):
+    _, before = query(at(RELEASE), records(filed))
+    filed["DiagnosticReport/chest-ct-report", "2"]["presentedForm"] = [inline(SIGNED)]
+    _, after = query(at(RELEASE), records(filed))
+
+    changed = [a["reference"] for a, b in zip(before["items"], after["items"]) if a != b]
+    assert changed == ["DiagnosticReport/chest-ct-report"]
+    assert before["snapshotDigest"] != after["snapshotDigest"]
+
+
+def test_server_reads_a_file_again_from_the_server(filed, server):
+    report = filed["DiagnosticReport/chest-ct-report", "1"]
+    request = {**at(DISCHARGE), "types": ["DiagnosticReport"]}
+    metadata = ("/metadata", capability("DiagnosticReport"), None)
+    history = [metadata, *one_page("DiagnosticReport", report)]
+    # A read selects, then looks for the file in each type that holds files.
+    source = server(*history, metadata, *history, *history)
+
+    assert read(request, source, digest(PRELIMINARY)) == PRELIMINARY
+    with pytest.raises(NotFound):
+        read({**request, "asOf": "2026-01-01T09:30:00Z"}, source, digest(PRELIMINARY))

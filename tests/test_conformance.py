@@ -1,12 +1,15 @@
+import json
+from base64 import b64decode
 from pathlib import Path
 
 import pytest
 
 from conformance.oracle import REFUSAL, expected_response
 from conformance.runner import identity, load_cases, load_corpora, run
-from conformance.second.resolver import replay
-from csp import HistoryUnavailable, Source, query
+from conformance.second.resolver import fetch, replay
+from csp import HistoryUnavailable, NotFound, Source, query, read
 from csp.fhir import to_item
+from csp.mcp import READ_TOOL_NAME
 from tests.mcp_client import call_tool
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +27,9 @@ class Readable:
         declared = ("coverage", "profile")
         return self._source["history"], {k: self._source[k] for k in declared if k in self._source}
 
+    def open(self, digest):
+        return b64decode(self._source["files"][digest])
+
 
 def core(request, source):
     try:
@@ -39,6 +45,35 @@ def mcp_binding(request, source):
 
 
 IMPLEMENTATIONS = {"core": core, "second": replay, "mcp": mcp_binding}
+
+
+def core_read(request, source, digest):
+    try:
+        return read(request, Readable(source), digest, now=source.get("now"))
+    except (HistoryUnavailable, NotFound) as refusal:
+        return {"code": refusal.code}
+
+
+def mcp_read(request, source, digest):
+    result = call_tool(
+        lambda token: Readable(source),
+        {"request": request, "digest": digest},
+        now=source.get("now"),
+        name=READ_TOOL_NAME,
+    )
+    if result.is_error:
+        # The text a model sees must say no more than the structured refusal.
+        assert json.loads(result.content[0].text) == result.structured_content
+        return result.structured_content
+    return b64decode(result.content[0].resource.blob)
+
+
+READERS = {"core": core_read, "second": fetch, "mcp": mcp_read}
+READS = [
+    pytest.param(case, request, source, wanted, id=f"{case['id']}-{wanted['digest'][:8]}")
+    for case, request, source, _ in CASES
+    for wanted in case.get("read", ())
+]
 
 
 @pytest.mark.parametrize("implementation", IMPLEMENTATIONS.values(), ids=IMPLEMENTATIONS.keys())
@@ -58,6 +93,19 @@ def test_implementation_answers_the_case(implementation, case, request_data, sou
         if "projectedFields" in case:
             assert set(item["content"]) == set(case["projectedFields"])
     assert response == expected_response(request_data, source)
+
+
+@pytest.mark.parametrize("reader", READERS.values(), ids=READERS.keys())
+@pytest.mark.parametrize("case,request_data,source,wanted", READS)
+def test_implementation_reads_only_a_file_the_snapshot_lists(
+    reader, case, request_data, source, wanted
+):
+    response = reader(request_data, source, wanted["digest"])
+    if wanted["found"]:
+        assert response == b64decode(source["files"][wanted["digest"]])
+    else:
+        # One refusal for every cause: missing, unlisted, later, withdrawn, not permitted.
+        assert response == {"code": case.get("refusal", "notFound")}
 
 
 def test_every_implementation_passes_the_runner():

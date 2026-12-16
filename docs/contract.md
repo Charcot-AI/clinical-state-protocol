@@ -46,6 +46,16 @@ A history is a list of item versions in this same shape. The Snapshot holds, for
 
 The query stops with `historyUnavailable` when the source's coverage cut is earlier than the cutoff, when the request falls outside a limit the coverage declares, when a version lacks `reference`, `version`, or `availableAt`, when a version repeats, or when two versions of one reference share an `availableAt`.
 
+## A read returns one file that the Snapshot lists
+
+The Snapshot describes files and never carries their bytes. A second operation, **read**, takes the same Request plus the `digest` of a file and returns its bytes.
+
+The read runs the selection again for that Request. It returns the bytes only when an attachment of an item in the resulting Snapshot has that `digest`, so a file is read under the same cutoff, filters, and permissions as the item that lists it. When two items list the same file, one of them in the Snapshot is enough. The bytes returned hash to the `digest` and have the described `size`.
+
+Every other read gets the same refusal, `notFound`, with no detail: a digest no file has, a file held by the source and listed by no item of this Snapshot, a file that became available after the cutoff, a file of a withdrawn or replaced version, and a file the caller may not read. The refusal cannot tell these apart, so it does not reveal that a file exists. A Request that the query refuses with `historyUnavailable` gets that same refusal from the read.
+
+In Python, `csp.read(request, source, digest, *, now=None)` returns `bytes` or raises `csp.NotFound`, a `LookupError` whose `code` is `"notFound"`. A source serves files through `open(digest)`, which returns the bytes of the file with that SHA-256 hexadecimal digest. The core calls `open` only for a digest the Snapshot lists. Over MCP, the tool `read_attachment` sits next to `query_state`. Its arguments are `request`, a Request, and `digest`. It returns the file as an embedded resource with the media type of its descriptor, or exactly `{"code": "notFound"}`.
+
 ## The Receipt separates the snapshot from delivered bytes
 
 [Receipt schema](../schemas/receipt.schema.json)
@@ -89,6 +99,8 @@ The [FHIR profile](../src/csp/fhir.py) sets `Snapshot.profile` to `http://hl7.or
 | `validTime` | `effective[x]` or `occurrence[x]`; `ImagingStudy.started`; `DocumentReference.period`, or `date` when there is no period |
 | `availableAt` | `meta.lastUpdated`; for an `Observation`, the later of `meta.lastUpdated` and `issued` |
 | `withdrawn` | `status` is `entered-in-error`, or the version is a deletion in the server history |
+
+The profile lifts each [FHIR Attachment](https://hl7.org/fhir/R5/datatypes.html#Attachment) with inline `data` out of `DocumentReference.content[].attachment` and `DiagnosticReport.presentedForm[]`. The item gets one descriptor per file: `mediaType` from `contentType`, or `application/octet-stream` when it is absent, `size` as the number of decoded bytes, and `digest` as their SHA-256. The `content` keeps the rest of the Attachment and drops `data`. An Attachment that only points to a `url` stays in `content` and gets no descriptor. A projection that leaves the element out leaves its files out. The profile's sources serve any file they hold by its digest; the read decides whether the caller gets it.
 
 The profile's sources apply SMART scopes, security labels, and the requested projection before the core sees an item. A source that holds projections refuses an `id` or `version` it does not hold, so the Receipt names the rule that was applied.
 

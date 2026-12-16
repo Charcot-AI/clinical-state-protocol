@@ -1,5 +1,6 @@
 import argparse
 import json
+from base64 import b64encode
 from copy import deepcopy
 from importlib import import_module
 from pathlib import Path
@@ -58,6 +59,13 @@ def load_corpus(directory):
     extra = directory / "source.json"
     if extra.is_file():
         source = _merge(source, json.loads(extra.read_text(encoding="utf-8")))
+    files = directory / "attachments"
+    if files.is_dir():
+        # JSON carries no bytes, so each implementation gets the files in base64, by digest.
+        source["files"] = {
+            path.name: b64encode(dataset.open(path.name)).decode("ascii")
+            for path in sorted(files.iterdir())
+        }
     corpus = {"source": source, "history": dataset.items, "cases": dataset.samples}
     if dataset.profile is not None:
         corpus["profile"] = dataset.profile

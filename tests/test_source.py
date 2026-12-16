@@ -104,6 +104,19 @@ def test_file_is_described_and_opened_by_digest(tmp_path):
         source.open("../csp.json")
 
 
+def test_file_is_read_only_through_a_snapshot_that_lists_it(tmp_path):
+    source = source_with_file(tmp_path)
+    digest = sha256(SCAN).hexdigest()
+
+    snapshot, _ = csp.query({"asOf": "2026-01-01T13:00:00Z"}, source)
+
+    assert snapshot["items"][1]["attachments"][0]["digest"] == digest
+    assert csp.read({"asOf": "2026-01-01T13:00:00Z"}, source, digest) == SCAN
+    # At noon the exam was not yet available, so neither was its file.
+    with pytest.raises(csp.NotFound):
+        csp.read({"asOf": NOON}, source, digest)
+
+
 def test_saved_dataset_replays_to_the_same_digests(tmp_path):
     source = source_with_file(tmp_path, clock=lambda: "2026-01-02T00:00:00Z")
     source.samples.append({"request": {"asOf": NOON}})

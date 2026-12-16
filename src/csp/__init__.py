@@ -2,12 +2,12 @@
 
 import json
 
-from csp.core import HistoryUnavailable, at_cutoff, select
+from csp.core import HistoryUnavailable, NotFound, at_cutoff, attachment, select
 from csp.receipt import build_receipt, turn
 from csp.source import Source
 from csp.tree import text, tree
 
-__all__ = ["HistoryUnavailable", "Source", "query", "text", "tree", "turn"]
+__all__ = ["HistoryUnavailable", "NotFound", "Source", "query", "read", "text", "tree", "turn"]
 
 _DECLARED = ("coverage", "policy", "projection")
 
@@ -34,3 +34,13 @@ def query(request, source, *, now=None, delivery=None):
         **{key: declaration[key] for key in _DECLARED if key in declaration},
     )
     return snapshot, receipt
+
+
+def read(request, source, digest, *, now=None):
+    """Return the bytes of a file listed in the Snapshot that answers the request.
+
+    The selection runs again, so a file is read under the same cutoff, filters and
+    permissions as the item that lists it. Anything else raises `NotFound`.
+    """
+    snapshot, _ = query(request, source, now=now)
+    return attachment(snapshot, source, digest)[1]

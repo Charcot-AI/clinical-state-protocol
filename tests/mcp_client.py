@@ -52,7 +52,7 @@ def list_tools(server):
     return anyio.run(run)
 
 
-def call_tool(open_source, request, *, access_token=None, now=None):
+def call_tool(open_source, request, *, access_token=None, now=None, name=TOOL_NAME):
     """Call the tool in memory as the bearer of a token and return its result."""
     server = create_mcp_server(open_source, resource_server_url=RESOURCE_SERVER_URL, now=now)
 
@@ -60,7 +60,7 @@ def call_tool(open_source, request, *, access_token=None, now=None):
         async with _session(server) as session:
             marker = auth_context_var.set(AuthenticatedUser(access_token or token()))
             try:
-                return await session.call_tool(TOOL_NAME, request)
+                return await session.call_tool(name, request)
             finally:
                 auth_context_var.reset(marker)
 
