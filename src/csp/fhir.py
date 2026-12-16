@@ -37,20 +37,20 @@ def _context(resource):
 
 
 def _valid_time(resource):
-    for field in (*_VALID_TIME, *_VALID_TIME_BY_TYPE.get(resource["resourceType"], ())):
-        value = resource.get(field)
-        try:
-            if isinstance(value, dict):
-                value = {"start": value["start"], "end": value["end"]}
-                if instant(value["start"]) > instant(value["end"]):
-                    continue
-            else:
-                instant(value)
-        # A partial date or an open period cannot be compared with a window.
-        except (KeyError, ValueError):
-            continue
-        return value
-    return None
+    fields = (*_VALID_TIME, *_VALID_TIME_BY_TYPE.get(resource["resourceType"], ()))
+    value = next((resource[field] for field in fields if field in resource), None)
+    try:
+        if isinstance(value, dict):
+            value = {"start": value["start"], "end": value["end"]}
+            if instant(value["start"]) > instant(value["end"]):
+                return None
+        else:
+            instant(value)
+    # A partial date or an open period cannot be compared with a window, and a
+    # later field must not stand in for it.
+    except (KeyError, ValueError):
+        return None
+    return value
 
 
 def _available_at(resource, withdrawn):

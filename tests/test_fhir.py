@@ -151,11 +151,13 @@ def test_document_without_a_period_is_placed_by_its_date(imaging):
     assert "period" not in summary
     window = {"start": summary["date"], "end": "2026-01-01T17:00:00Z"}
 
-    snapshot, _ = query(
-        {**REQUEST, "validTime": window}, Records([summary], COVERAGE, scopes=["patient/*.rs"])
-    )
+    source = Records([summary], COVERAGE, scopes=["patient/*.rs"])
+    snapshot, _ = query({**REQUEST, "validTime": window}, source)
 
     assert references(snapshot) == ["DocumentReference/discharge-summary"]
+    # An open period is not replaced by the date the document was written.
+    summary["period"] = {"start": "2026-01-02T00:00:00Z"}
+    assert query({**REQUEST, "validTime": window}, source)[0]["items"] == []
 
 
 def test_server_answers_a_clinical_window_over_studies_and_documents(imaging, server):
