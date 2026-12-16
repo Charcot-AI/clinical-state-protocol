@@ -94,9 +94,10 @@ def _lift(resource):
     return {**resource, field: entries}, descriptors, files
 
 
-def _convert(resource):
+def to_item(resource):
+    """Convert one FHIR R5 resource version into an item version."""
     withdrawn = resource.get("status") == "entered-in-error"
-    content, descriptors, files = _lift(resource)
+    content, descriptors, _ = _lift(resource)
     item = {
         "reference": f"{resource['resourceType']}/{resource['id']}",
         "version": resource.get("meta", {}).get("versionId"),
@@ -111,12 +112,7 @@ def _convert(resource):
         "attachments": descriptors or None,
         "withdrawn": withdrawn or None,
     }
-    return {key: value for key, value in item.items() if value is not None}, files
-
-
-def to_item(resource):
-    """Convert one FHIR R5 resource version into an item version."""
-    return _convert(resource)[0]
+    return {key: value for key, value in item.items() if value is not None}
 
 
 def _readable_types(scopes):
@@ -184,7 +180,6 @@ class Records:
         self._projections = projections
         self._policy = policy or _DEFAULT_POLICY
         self._grant = grant
-        self._files = {}
 
     def _load(self, request):
         return self._resources, self._coverage
@@ -203,25 +198,29 @@ class Records:
         if "types" in request:
             # A type outside the request must not decide whether the request is answered.
             resources = [r for r in resources if r["resourceType"] in request["types"]]
-        items, self._files = [], {}
-        for resource in authorize(resources, request, **self._grant):
-            item, files = _convert(resource)
-            if fields is not None:
+        items = [to_item(resource) for resource in authorize(resources, request, **self._grant)]
+        if fields is not None:
+            for item in items:
                 # The envelope is read before the cut, so a projection cannot hide a time.
                 item["content"] = {k: v for k, v in item["content"].items() if k in fields}
                 # A file leaves with the element that held it.
-                if _FILES.get(item["type"]) not in fields and item.pop("attachments", None):
-                    files = {}
-            items.append(item)
-            self._files |= files
+                if _FILES.get(item["type"]) not in fields:
+                    item.pop("attachments", None)
         declaration = {"coverage": coverage, "policy": self._policy, "profile": PROFILE}
         if projection is not None:
             declaration["projection"] = {"id": projection["id"], "version": projection["version"]}
         return items, {key: value for key, value in declaration.items() if value is not None}
 
+    def _held(self):
+        return self._resources
+
     def open(self, digest):
-        """Return the bytes of a file listed in the history this source last handed over."""
-        return self._files[digest]
+        """Return the bytes of a file held by this source; the read decides who may get it."""
+        for resource in self._held():
+            files = _lift(resource)[2]
+            if digest in files:
+                return files[digest]
+        raise LookupError("No file with this digest")
 
 
 class Server(Records):
@@ -263,14 +262,26 @@ class Server(Records):
                 raise HistoryUnavailable("A history request requires a cutoff and a coverage")
             # Refuse before any network call when the declaration cannot span the request.
             check_coverage(request, coverage)
-            if self._client is not None:
-                return self._read(self._client, coverage, types)
-            with self._httpx.Client() as client:
-                return self._read(client, coverage, types)
+            return self._fetch(coverage, types)
         except HistoryUnavailable:
             raise
         except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
             raise HistoryUnavailable("Invalid history or coverage") from None
+
+    def _fetch(self, coverage, types):
+        if self._client is not None:
+            return self._read(self._client, coverage, types)
+        with self._httpx.Client() as client:
+            return self._read(client, coverage, types)
+
+    def _held(self):
+        # Files are read again from the server, so a read does not depend on an earlier query.
+        for kind in _FILES:
+            try:
+                yield from self._fetch(self._coverage, [kind])[0]
+            # A type without a usable history holds no file this source can serve.
+            except (HistoryUnavailable, AttributeError, KeyError, TypeError, ValueError):
+                continue
 
     def _read(self, client, coverage, types):
         metadata = self._get(client, f"{self._base}/metadata").json()

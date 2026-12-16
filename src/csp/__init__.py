@@ -4,8 +4,10 @@ import json
 
 from csp.core import HistoryUnavailable, NotFound, at_cutoff, attachment, select
 from csp.receipt import build_receipt
+from csp.source import Source
+from csp.tree import text, tree
 
-__all__ = ["HistoryUnavailable", "NotFound", "query", "read"]
+__all__ = ["HistoryUnavailable", "NotFound", "Source", "query", "read", "text", "tree"]
 
 _DECLARED = ("coverage", "policy", "projection")
 

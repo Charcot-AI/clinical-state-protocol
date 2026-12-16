@@ -5,7 +5,10 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
+from csp import Source, query
+
 ROOT = Path(__file__).resolve().parents[1]
+DELIVERY = {"mediaType": "application/json", "stage": "response-body", "truncated": False}
 
 
 def read_json(path):
@@ -20,9 +23,23 @@ def contract(request):
     return part, Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
 
 
+def lab_cases():
+    """Replay the samples of the lab example; a dataset stores no snapshot."""
+    lab = Source(ROOT / "examples/lab")
+    cases = {}
+    for sample in lab.samples:
+        snapshot, receipt = query(sample["request"], lab, delivery=DELIVERY)
+        cases[sample["id"]] = {
+            "request": sample["request"],
+            "snapshot": snapshot,
+            "receipt": receipt,
+        }
+    return cases
+
+
 def test_lab_examples_match_contract(contract):
     part, validator = contract
-    for case in read_json("examples/lab.json").values():
+    for case in lab_cases().values():
         validator.validate(case[part])
 
 
@@ -49,7 +66,7 @@ def test_item_needs_only_identity_and_availability_and_accepts_extra_members():
 
 
 def test_lab_examples_show_result_only_after_release():
-    cases = read_json("examples/lab.json")
+    cases = lab_cases()
     before = cases["beforeRelease"]["snapshot"]
     released = cases["atRelease"]["snapshot"]
     order, result = released["items"]

@@ -7,6 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from conformance.runner import CASES, load_corpus
 from csp import HistoryUnavailable, NotFound, query, read
 from csp.fhir import Records, Server, to_item
 
@@ -20,7 +21,7 @@ COVERAGE = {"source": SOURCE, "cut": CUT, "subject": "Patient/example"}
 
 
 def resources(name):
-    corpus = json.loads((ROOT / f"conformance/cases/{name}.json").read_text(encoding="utf-8"))
+    corpus = load_corpus(CASES / name)
     return {
         (item["reference"], item["version"]): deepcopy(item["content"])
         for item in corpus["history"]
@@ -581,14 +582,13 @@ def test_changing_a_file_changes_the_item_and_snapshot_digests(filed):
     assert before["snapshotDigest"] != after["snapshotDigest"]
 
 
-def test_server_reads_a_file_from_the_history_it_fetched(filed, server):
+def test_server_reads_a_file_again_from_the_server(filed, server):
     report = filed["DiagnosticReport/chest-ct-report", "1"]
     request = {**at(DISCHARGE), "types": ["DiagnosticReport"]}
-    exchange = [
-        ("/metadata", capability("DiagnosticReport"), None),
-        *one_page("DiagnosticReport", report),
-    ]
-    source = server(*exchange, *exchange)
+    metadata = ("/metadata", capability("DiagnosticReport"), None)
+    history = [metadata, *one_page("DiagnosticReport", report)]
+    # A read selects, then looks for the file in each type that holds files.
+    source = server(*history, metadata, *history, *history)
 
     assert read(request, source, digest(PRELIMINARY)) == PRELIMINARY
     with pytest.raises(NotFound):

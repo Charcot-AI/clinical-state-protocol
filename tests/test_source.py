@@ -1,0 +1,315 @@
+import json
+from hashlib import sha256
+
+import pytest
+
+import csp
+from csp.fhir import to_item
+
+NOON = "2026-01-01T12:00:00Z"
+SCAN = b"%PDF-1.4 synthetic chest scan"
+
+
+def source_with_file(tmp_path, **settings):
+    scan = tmp_path / "chest-ct.pdf"
+    scan.write_bytes(SCAN)
+    source = csp.Source(**settings)
+    source.add("notes/admission", text="Chest pain for two hours.", available_at=NOON)
+    source.add(
+        "exams/chest-ct",
+        file=scan,
+        type="imaging",
+        valid_time="2026-01-01T11:00:00Z",
+        available_at="2026-01-01T13:00:00Z",
+    )
+    return source
+
+
+def test_reference_alone_is_enough_to_add_and_query():
+    source = csp.Source()
+    source.add("notes/admission", text="Chest pain for two hours.")
+
+    snapshot, receipt = csp.query({}, source)
+
+    assert [item["content"] for item in snapshot["items"]] == ["Chest pain for two hours."]
+    assert [item["reference"] for item in receipt["items"]] == ["notes/admission"]
+
+
+def test_add_uses_the_clock_and_hashes_content_into_the_version():
+    source = csp.Source(clock=lambda: NOON)
+
+    first = source.add("notes/admission", text="Chest pain.")
+    same = source.add("notes/admission", text="Chest pain.")
+    edited = source.add("notes/admission", text="Chest pain, now resolved.")
+
+    assert first["availableAt"] == NOON
+    assert same == first
+    assert edited["version"] != first["version"]
+    assert len(source.items) == 2
+
+
+def test_item_is_hidden_before_it_became_available():
+    source = csp.Source(clock=lambda: "2026-01-02T00:00:00Z")
+    source.add("notes/admission", text="Chest pain.", available_at=NOON)
+
+    early, _ = csp.query({"asOf": "2026-01-01T11:59:59Z"}, source)
+    later, _ = csp.query({"asOf": NOON}, source)
+
+    assert early["items"] == []
+    assert [item["reference"] for item in later["items"]] == ["notes/admission"]
+
+
+def test_cut_refuses_a_later_cutoff():
+    source = csp.Source()
+    source.add("notes/admission", text="Chest pain.", available_at=NOON)
+    source.cut = NOON
+
+    with pytest.raises(csp.HistoryUnavailable):
+        csp.query({"asOf": "2026-01-01T12:00:01Z"}, source)
+
+
+def test_text_and_content_together_are_refused():
+    with pytest.raises(ValueError):
+        csp.Source().add("notes/admission", text="a", content={"b": 1})
+
+
+def test_fhir_resource_enters_through_the_profile():
+    resource = {
+        "resourceType": "Observation",
+        "id": "k",
+        "meta": {"versionId": "1", "lastUpdated": NOON},
+        "status": "final",
+        "issued": NOON,
+        "subject": {"reference": "Patient/example"},
+    }
+    source = csp.Source(clock=lambda: NOON)
+    source.items.append(to_item(resource))
+
+    snapshot, _ = csp.query({"asOf": NOON, "subject": "Patient/example"}, source)
+
+    assert [item["reference"] for item in snapshot["items"]] == ["Observation/k"]
+
+
+def test_file_is_described_and_opened_by_digest(tmp_path):
+    source = source_with_file(tmp_path)
+    digest = sha256(SCAN).hexdigest()
+
+    assert source.items[1]["attachments"] == [
+        {"mediaType": "application/pdf", "size": len(SCAN), "digest": digest}
+    ]
+    assert source.open(digest) == SCAN
+    with pytest.raises(LookupError):
+        source.open("0" * 64)
+    with pytest.raises(LookupError):
+        source.open("../csp.json")
+
+
+def test_file_is_read_only_through_a_snapshot_that_lists_it(tmp_path):
+    source = source_with_file(tmp_path)
+    digest = sha256(SCAN).hexdigest()
+
+    snapshot, _ = csp.query({"asOf": "2026-01-01T13:00:00Z"}, source)
+
+    assert snapshot["items"][1]["attachments"][0]["digest"] == digest
+    assert csp.read({"asOf": "2026-01-01T13:00:00Z"}, source, digest) == SCAN
+    # At noon the exam was not yet available, so neither was its file.
+    with pytest.raises(csp.NotFound):
+        csp.read({"asOf": NOON}, source, digest)
+
+
+def test_saved_dataset_replays_to_the_same_digests(tmp_path):
+    source = source_with_file(tmp_path, clock=lambda: "2026-01-02T00:00:00Z")
+    source.samples.append({"request": {"asOf": NOON}})
+    request = {"asOf": "2026-01-01T13:00:00Z"}
+    delivery = {"mediaType": "application/json", "stage": "response-body", "truncated": False}
+
+    source.save(tmp_path / "dataset")
+    opened = csp.Source(tmp_path / "dataset")
+
+    snapshot, receipt = csp.query(request, source, delivery=delivery)
+    replayed, replayed_receipt = csp.query(request, opened, delivery=delivery)
+    assert replayed == snapshot
+    assert replayed_receipt["snapshotDigest"] == receipt["snapshotDigest"]
+    assert replayed_receipt["bytesDigest"] == receipt["bytesDigest"]
+    assert opened.open(sha256(SCAN).hexdigest()) == SCAN
+    assert opened.samples == source.samples
+
+
+def test_saved_dataset_has_the_declared_layout(tmp_path):
+    source = source_with_file(tmp_path, clock=lambda: "2026-01-02T00:00:00Z")
+    source.profile = "http://example.org/profile"
+    source.availability = "assumed"
+
+    source.save(tmp_path / "dataset")
+
+    files = {
+        path.relative_to(tmp_path / "dataset").as_posix()
+        for path in (tmp_path / "dataset").rglob("*")
+        if path.is_file()
+    }
+    assert files == {
+        "README.md",
+        "csp.json",
+        "items/items.jsonl",
+        f"attachments/{sha256(SCAN).hexdigest()}",
+    }
+    assert json.loads((tmp_path / "dataset/csp.json").read_text(encoding="utf-8")) == {
+        "version": "0.2.0",
+        "profile": "http://example.org/profile",
+        "cut": "2026-01-02T00:00:00Z",
+        "availability": "assumed",
+        "counts": {"items": 2, "attachments": 1, "samples": 0},
+    }
+    with pytest.raises(FileExistsError):
+        source.save(tmp_path / "dataset")
+
+
+def test_altered_attachment_is_not_opened(tmp_path):
+    source_with_file(tmp_path).save(tmp_path / "dataset")
+    digest = sha256(SCAN).hexdigest()
+    (tmp_path / "dataset/attachments" / digest).write_bytes(b"other bytes")
+
+    with pytest.raises(LookupError):
+        csp.Source(tmp_path / "dataset").open(digest)
+
+
+def test_text_indexes_what_there_is_and_from_when(tmp_path):
+    snapshot, _ = csp.query({"asOf": "2026-01-01T13:00:00Z"}, source_with_file(tmp_path))
+
+    assert csp.text(snapshot) == (
+        "State as of 2026-01-01T13:00:00Z: 2 items.\n"
+        "\n"
+        "- notes/admission, available 2026-01-01T12:00:00Z\n"
+        "- exams/chest-ct (imaging), valid 2026-01-01T11:00:00Z, "
+        "available 2026-01-01T13:00:00Z, files: application/pdf\n"
+    )
+
+
+def test_tree_holds_the_index_the_items_and_the_listed_files(tmp_path):
+    source = source_with_file(tmp_path)
+    snapshot, _ = csp.query({"asOf": "2026-01-01T13:00:00Z"}, source)
+
+    files = csp.tree(snapshot, source)
+
+    assert set(files) == {
+        "/clinical/README.md",
+        "/clinical/notes/admission.txt",
+        "/clinical/exams/chest-ct.pdf",
+    }
+    assert files["/clinical/notes/admission.txt"] == "Chest pain for two hours."
+    assert files["/clinical/exams/chest-ct.pdf"] == SCAN
+    index = files["/clinical/README.md"]
+    assert index.startswith("State as of 2026-01-01T13:00:00Z: 2 items.")
+    assert (
+        "- notes/admission, available 2026-01-01T12:00:00Z: /clinical/notes/admission.txt" in index
+    )
+    assert "/clinical/exams/chest-ct.pdf" in index
+
+
+def test_tree_opens_only_the_files_the_snapshot_lists(tmp_path):
+    source = source_with_file(tmp_path)
+    opened = []
+    read = source.open
+    source.open = lambda digest: opened.append(digest) or read(digest)
+    snapshot, _ = csp.query({"asOf": NOON}, source)
+
+    files = csp.tree(snapshot, source)
+
+    assert opened == []
+    assert SCAN not in files.values()
+    assert set(files) == {"/clinical/README.md", "/clinical/notes/admission.txt"}
+
+
+def test_tree_paths_stay_under_the_prefix_and_never_collide():
+    source = csp.Source(clock=lambda: NOON)
+    references = ["../../etc/passwd", "/etc/passwd", "a/../../b", "..", "a b", "a?b", "a", "a/b"]
+    references += ["a.txt", "a/b.txt", "a_b", "é/ü"]
+    for reference in references:
+        source.add(reference, text=reference)
+    snapshot, _ = csp.query({"asOf": NOON}, source)
+
+    files = csp.tree(snapshot, source, prefix="/work/state")
+
+    assert len(files) == len(references) + 1
+    assert sorted(v for k, v in files.items() if not k.endswith("README.md")) == sorted(references)
+    for path in files:
+        assert path.startswith("/work/state/")
+        assert ".." not in path.split("/")
+        assert "//" not in path
+    # No file sits where another path needs a directory.
+    assert not any(a != b and b.startswith(f"{a}/") for a in files for b in files)
+
+
+def test_tree_keeps_a_file_apart_from_a_directory_of_the_same_name():
+    source = csp.Source(clock=lambda: NOON)
+    source.add("exams/ct", text="Report.")
+    source.add("exams/ct.txt/addendum", text="Addendum.")
+    snapshot, _ = csp.query({"asOf": NOON}, source)
+
+    files = csp.tree(snapshot, source)
+
+    assert set(files) == {
+        "/clinical/README.md",
+        "/clinical/exams/ct-2.txt",
+        "/clinical/exams/ct.txt/addendum.txt",
+    }
+
+
+def test_tree_keeps_the_index_apart_from_items_named_like_it():
+    source = csp.Source(clock=lambda: NOON)
+    for reference in ("README.md", "README", "README.md/addendum", "README.md-2/addendum"):
+        source.add(reference, text=reference)
+    snapshot, _ = csp.query({"asOf": NOON}, source)
+
+    files = csp.tree(snapshot, source)
+
+    assert files["/clinical/README.md"].startswith("State as of")
+    assert len(files) == 5
+    assert not any(a != b and b.startswith(f"{a}/") for a in files for b in files)
+
+
+def test_snapshot_edit_does_not_rewrite_the_history():
+    source = csp.Source(clock=lambda: NOON)
+    source.add("notes/a", content={"note": "first"})
+
+    snapshot, _ = csp.query({"asOf": NOON}, source)
+    snapshot["items"][0]["content"]["note"] = "edited"
+
+    assert csp.query({"asOf": NOON}, source)[0]["items"][0]["content"] == {"note": "first"}
+
+
+def test_text_with_unicode_line_separators_survives_the_round_trip(tmp_path):
+    source = csp.Source(clock=lambda: NOON)
+    source.add("notes/a", text="first\u2028second\x85third")
+
+    source.save(tmp_path / "dataset")
+
+    assert csp.Source(tmp_path / "dataset").items == source.items
+
+
+def test_dataset_missing_declared_lines_is_refused(tmp_path):
+    source = csp.Source(clock=lambda: NOON)
+    source.add("notes/a", text="a")
+    source.save(tmp_path / "dataset")
+    (tmp_path / "dataset/items/items.jsonl").write_text("", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        csp.Source(tmp_path / "dataset")
+
+
+def test_save_refuses_a_directory_that_holds_lines(tmp_path):
+    (tmp_path / "dataset/items").mkdir(parents=True)
+
+    with pytest.raises(FileExistsError):
+        csp.Source().save(tmp_path / "dataset")
+
+
+def test_tree_delivers_items_of_a_source_without_files():
+    class Plain:
+        def history(self, request):
+            item = {"reference": "notes/a", "version": "1", "availableAt": NOON, "content": "x"}
+            return [item], {"coverage": {"cut": NOON}}
+
+    snapshot, _ = csp.query({"asOf": NOON}, Plain())
+
+    assert csp.tree(snapshot, Plain())["/clinical/notes/a.txt"] == "x"

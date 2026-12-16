@@ -1,0 +1,52 @@
+{
+  "coverage": {
+    "source": "synthetic-record",
+    "channel": "clinician-portal",
+    "manifestVersion": "1",
+    "subject": "Patient/example"
+  },
+  "access": {
+    "scopes": [
+      "patient/ServiceRequest.rs",
+      "patient/Observation.rs"
+    ],
+    "historicalTypesByPurpose": {
+      "TREAT": [
+        "ServiceRequest",
+        "Observation",
+        "DiagnosticReport"
+      ],
+      "HRESCH": [
+        "ServiceRequest"
+      ]
+    },
+    "projections": {
+      "lab": {
+        "version": "1",
+        "fields": [
+          "resourceType",
+          "id",
+          "meta",
+          "status",
+          "intent",
+          "code",
+          "subject",
+          "basedOn",
+          "occurrenceDateTime",
+          "effectiveDateTime",
+          "issued",
+          "valueQuantity"
+        ]
+      },
+      "lab-status": {
+        "version": "1",
+        "fields": [
+          "resourceType",
+          "id",
+          "meta",
+          "status"
+        ]
+      }
+    }
+  }
+}

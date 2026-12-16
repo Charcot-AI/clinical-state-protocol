@@ -83,7 +83,7 @@ In Python, `csp.read(request, source, digest, *, now=None)` returns `bytes` or r
 
 Each digest is a 64-character lowercase hexadecimal string. **Canonicalization** fixes how data is serialized for hashing. The local `csp-jcs-v1` implementation follows [RFC 8785 JSON Canonicalization Scheme (JCS)](https://www.rfc-editor.org/rfc/rfc8785.html) rules for JSON structure, with a number rule that preserves fraction and exponent spellings in the original JSON. For example, `2.00` keeps its [FHIR decimal precision](https://hl7.org/fhir/R5/datatypes.html#decimal) and hashes differently from `2`. Supply the original JSON to preserve that distinction.
 
-Items and the Receipt accept extra fields, and the digests cover them. The Request and the Snapshot envelope reject them. Schema validation checks shape. Authorization, coverage verification, and digest verification are separate. The [lab example](../examples/lab.json) contains all three objects.
+Items and the Receipt accept extra fields, and the digests cover them. The Request and the Snapshot envelope reject them. Schema validation checks shape. Authorization, coverage verification, and digest verification are separate. The [lab example](../examples/lab/) is a history in the [dataset layout](dataset.md), with two requests to replay.
 
 ## The FHIR R5 profile fills the envelope
 
@@ -100,6 +100,6 @@ The [FHIR profile](../src/csp/fhir.py) sets `Snapshot.profile` to `http://hl7.or
 | `availableAt` | `meta.lastUpdated`; for an `Observation`, the later of `meta.lastUpdated` and `issued` |
 | `withdrawn` | `status` is `entered-in-error`, or the version is a deletion in the server history |
 
-The profile lifts each [FHIR Attachment](https://hl7.org/fhir/R5/datatypes.html#Attachment) with inline `data` out of `DocumentReference.content[].attachment` and `DiagnosticReport.presentedForm[]`. The item gets one descriptor per file: `mediaType` from `contentType`, or `application/octet-stream` when it is absent, `size` as the number of decoded bytes, and `digest` as their SHA-256. The `content` keeps the rest of the Attachment and drops `data`. An Attachment that only points to a `url` stays in `content` and gets no descriptor. A projection that leaves the element out leaves its files out. The profile's sources serve the files of the history they last handed over.
+The profile lifts each [FHIR Attachment](https://hl7.org/fhir/R5/datatypes.html#Attachment) with inline `data` out of `DocumentReference.content[].attachment` and `DiagnosticReport.presentedForm[]`. The item gets one descriptor per file: `mediaType` from `contentType`, or `application/octet-stream` when it is absent, `size` as the number of decoded bytes, and `digest` as their SHA-256. The `content` keeps the rest of the Attachment and drops `data`. An Attachment that only points to a `url` stays in `content` and gets no descriptor. A projection that leaves the element out leaves its files out. The profile's sources serve any file they hold by its digest; the read decides whether the caller gets it.
 
 The profile's sources apply SMART scopes, security labels, and the requested projection before the core sees an item. A source that holds projections refuses an `id` or `version` it does not hold, so the Receipt names the rule that was applied.
