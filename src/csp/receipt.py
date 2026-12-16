@@ -1,6 +1,7 @@
 """Digests that tie a Snapshot to the bytes that were delivered, and a Turn to its input."""
 
 import json
+from copy import deepcopy
 from hashlib import sha256
 
 from csp.core import VERSION, current_instant, instant
@@ -118,6 +119,8 @@ def turn(receipts, output, *, read=None, producer=None, now=None):
     read = [()] * len(receipts) if read is None else read
     if len(read) != len(receipts):
         raise ValueError("Expected one list of read digests per receipt")
+    # A copy: the source adds identity to the items it saves, and the Turn must not change.
+    output = deepcopy(list(output))
     if any(key in item for item in output for key in _ASSIGNED):
         raise ValueError("An output item has no reference, version or availableAt")
     produced_at = now or current_instant()
@@ -126,7 +129,7 @@ def turn(receipts, output, *, read=None, producer=None, now=None):
     record = {
         "version": VERSION,
         "input": [_received(receipt, digests) for receipt, digests in zip(receipts, read)],
-        "output": list(output),
+        "output": output,
         "producer": producer,
         "producedAt": produced_at,
     }
