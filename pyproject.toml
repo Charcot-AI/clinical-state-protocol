@@ -15,6 +15,14 @@ dev = [
     "pytest>=8.3,<9",
     "ruff>=0.17.7",
 ]
+# What the files in examples/ import; the package itself needs none of it.
+examples = [
+    "anthropic>=0.80",
+    "deepagents>=0.4; python_version >= '3.11'",
+    "langchain>=1.0",
+    "langchain-openai>=1.0",
+    "openai>=2.0",
+]
 
 [tool.ruff]
 line-length = 100
