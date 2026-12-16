@@ -408,6 +408,7 @@ fhir-server = [
     { name = "httpx" },
 ]
 mcp = [
+    { name = "jsonschema", extra = ["format"] },
     { name = "mcp" },
 ]
 
@@ -431,6 +432,7 @@ examples = [
 [package.metadata]
 requires-dist = [
     { name = "httpx", marker = "extra == 'fhir-server'", specifier = ">=0.27,<1" },
+    { name = "jsonschema", extras = ["format"], marker = "extra == 'mcp'", specifier = ">=4.23,<5" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.3.0" },
 ]
 provides-extras = ["fhir-server", "mcp"]
