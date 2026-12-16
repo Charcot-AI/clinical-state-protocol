@@ -104,7 +104,7 @@ def test_server_replay_matches_the_same_versions_held_in_memory(hapi_url):
                 "subject": "Patient/example",
                 "types": ["ServiceRequest", "Observation"],
                 "validTime": window,
-                "purposeOfUse": PURPOSE,
+                "purpose": PURPOSE,
             }
             snapshot, receipt = query(request, server)
             held, _ = query(request, Records(versions, receipt["coverage"], **grant))
