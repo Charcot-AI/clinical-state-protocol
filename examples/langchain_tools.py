@@ -40,7 +40,8 @@ def query_state(as_of: str) -> dict:
 def read_attachment(as_of: str, digest: str) -> str:
     """Return, as base64, a file that `query_state` lists at `as_of`, by its digest."""
     if as_of not in received:
-        raise ValueError("Call query_state for this as_of first")
+        # Returned, not raised, so the model can correct itself.
+        return "Call query_state with this exact as_of first."
     data = csp.read({"asOf": as_of}, source, digest)
     received[as_of][1].append(digest)
     return b64encode(data).decode()

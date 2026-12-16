@@ -124,8 +124,9 @@ def test_langchain_file_is_read_only_at_a_cutoff_the_agent_asked_about():
     example = load("langchain_tools")
     image = example["query_state"]("2026-01-01T11:00:00Z")["items"][1]["attachments"][0]["digest"]
 
-    with pytest.raises(ValueError):
-        example["read_attachment"]("2026-01-01T08:00:00-03:00", image)
+    refusal = example["read_attachment"]("2026-01-01T08:00:00-03:00", image)
+
+    assert "query_state" in refusal
     assert list(example["received"]) == ["2026-01-01T11:00:00Z"]
 
 
