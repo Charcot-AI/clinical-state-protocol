@@ -47,31 +47,20 @@ def _readable(corpus, request, source):
     return source | {"history": items, "profile": declaration["profile"]}
 
 
-def _lines(directory):
-    """Read every JSON Lines file of a directory, in file name order."""
-    return [
-        json.loads(line)
-        for path in sorted(directory.glob("*.jsonl"))
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
-    ]
-
-
 def load_corpus(directory):
     """Read one case set, a dataset directory; nothing else knows how it is laid out on disk."""
-    manifest = json.loads((directory / "csp.json").read_text(encoding="utf-8"))
-    source = {"coverage": {"cut": manifest["cut"]}}
+    # Imported here so the oracle and the cases stay usable without the package.
+    from csp import Source
+
+    dataset = Source(directory)
+    source = {"coverage": {"cut": dataset.cut}}
     # What a case source declares beyond the dataset: extra coverage members and access rules.
     extra = directory / "source.json"
     if extra.is_file():
         source = _merge(source, json.loads(extra.read_text(encoding="utf-8")))
-    corpus = {
-        "source": source,
-        "history": _lines(directory / "items"),
-        "cases": _lines(directory / "samples"),
-    }
-    if "profile" in manifest:
-        corpus["profile"] = manifest["profile"]
+    corpus = {"source": source, "history": dataset.items, "cases": dataset.samples}
+    if dataset.profile is not None:
+        corpus["profile"] = dataset.profile
     return corpus
 
 
