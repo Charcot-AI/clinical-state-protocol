@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Six integration examples in `examples/`, each run with `uv run examples/<file>.py`.
+- The package installs with `uv sync` and `pip install`; `PYTHONPATH=src` is no longer needed.
+
 ## 0.2.0
 
 - A neutral core, separate from the FHIR R5 profile.

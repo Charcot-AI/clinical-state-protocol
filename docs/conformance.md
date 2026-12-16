@@ -16,7 +16,7 @@ The [test oracle](../conformance/oracle.py) is a small function that computes th
 From the repository root, install the dependencies with `uv sync`. This smoke check scores the oracle against itself, to show the output:
 
 ~~~sh
-PYTHONPATH=src uv run python -m conformance.runner conformance.oracle:expected_response
+uv run python -m conformance.runner conformance.oracle:expected_response
 ~~~
 
 The output starts with:
