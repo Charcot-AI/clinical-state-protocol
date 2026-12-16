@@ -48,7 +48,7 @@ A sample accepts extra fields, such as an `id` or the `snapshotDigest` a reader 
 
 ## The reference source opens and writes this layout
 
-The in-memory source and the dataset are the same thing. Only `reference` is required by `add`. Without `available_at` the version is available from the instant it is added, and without `version` the version is the hash of its content and files.
+The in-memory source and the dataset are the same thing. Only `reference` is required by `add`. Without `available_at` the version is available from the instant it is added, and without `version` the version is the hash of the whole item, so a corrected time or a return to earlier content is a new version.
 
 ~~~python
 import csp
