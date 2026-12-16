@@ -1,47 +1,68 @@
 import json
 from hashlib import sha256
-from pathlib import Path
 
 import pytest
-from jsonschema import Draft202012Validator
 
-ROOT = Path(__file__).resolve().parents[1]
+from conformance.runner import ROOT, validator
+from csp import Source, query
 
-
-def read_json(path):
-    return json.loads((ROOT / path).read_text(encoding="utf-8"))
+DELIVERY = {"mediaType": "application/json", "stage": "response-body", "truncated": False}
 
 
 @pytest.fixture(params=["request", "snapshot", "receipt"])
 def contract(request):
-    part = request.param
-    schema = read_json(f"schemas/{part}.schema.json")
-    Draft202012Validator.check_schema(schema)
-    return part, Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
+    return request.param, validator(request.param)
+
+
+def lab_cases():
+    """Replay the samples of the lab example; a dataset stores no snapshot."""
+    lab = Source(ROOT / "examples/lab")
+    cases = {}
+    for sample in lab.samples:
+        snapshot, receipt = query(sample["request"], lab, delivery=DELIVERY)
+        cases[sample["id"]] = {
+            "request": sample["request"],
+            "snapshot": snapshot,
+            "receipt": receipt,
+        }
+    return cases
 
 
 def test_lab_examples_match_contract(contract):
-    part, validator = contract
-    for case in read_json("examples/lab.json").values():
-        validator.validate(case[part])
+    part, schema = contract
+    for case in lab_cases().values():
+        schema.validate(case[part])
 
 
-@pytest.mark.parametrize("field", ["asOf", "purposeOfUse", "projection"])
-def test_request_requires_cutoff_purpose_and_projection(field):
-    request = read_json("examples/lab.json")["beforeRelease"]["request"]
-    schema = read_json("schemas/request.schema.json")
-    del request[field]
+def test_request_needs_no_member_but_rejects_an_unknown_one():
+    request = validator("request")
 
-    assert not Draft202012Validator(schema).is_valid(request)
+    assert request.is_valid({})
+    assert not request.is_valid({"type": ["page"]})
+
+
+def test_item_needs_only_identity_and_availability_and_accepts_extra_members():
+    snapshot = validator("snapshot")
+    item = {"reference": "files/ward-map", "version": "1", "availableAt": "2025-11-20T12:00:00Z"}
+
+    def valid(item):
+        return snapshot.is_valid(
+            {"version": "0.2.0", "asOf": item.get("availableAt"), "items": [item]}
+        )
+
+    assert valid(item)
+    assert valid(item | {"author": "ward clerk"})
+    for member in item:
+        assert not valid({key: value for key, value in item.items() if key != member})
 
 
 def test_lab_examples_show_result_only_after_release():
-    cases = read_json("examples/lab.json")
+    cases = lab_cases()
     before = cases["beforeRelease"]["snapshot"]
     released = cases["atRelease"]["snapshot"]
-    order, result = released["evidence"]
+    order, result = released["items"]
 
-    assert before["evidence"] == [order]
+    assert before["items"] == [order]
     assert result["validTime"] < before["asOf"] < result["availableAt"] == released["asOf"]
 
     for case in cases.values():
@@ -50,15 +71,15 @@ def test_lab_examples_show_result_only_after_release():
         payload = json.dumps(snapshot, separators=(",", ":")).encode("utf-8")
 
         assert sha256(payload).hexdigest() == receipt["bytesDigest"]
-        assert receipt["artifacts"] == [
+        assert receipt["items"] == [
             {
                 "reference": item["reference"],
                 "version": item["version"],
                 "digest": sha256(
-                    json.dumps(item["resource"], sort_keys=True, separators=(",", ":")).encode(
-                        "utf-8"
-                    )
+                    json.dumps(
+                        {"content": item["content"]}, sort_keys=True, separators=(",", ":")
+                    ).encode("utf-8")
                 ).hexdigest(),
             }
-            for item in snapshot["evidence"]
+            for item in snapshot["items"]
         ]

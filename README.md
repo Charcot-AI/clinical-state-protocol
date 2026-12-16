@@ -1,97 +1,179 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/charcot-horizontal-white.svg">
-    <img src="docs/assets/charcot-horizontal-violet.svg" width="320" alt="Charcot">
+    <img src="docs/assets/charcot-horizontal-violet.svg" width="280" alt="Charcot">
   </picture>
 </p>
 
-# Clinical State Protocol
+<h1 align="center">Clinical State Protocol</h1>
 
-Evaluating a clinical AI agent starts with knowing what information it had when it made a decision. Two agents working with the same patient’s chart may see different information. What each can see depends on the task, when it takes place, and what the agent is allowed to read.
+<p align="center">
+  Give an AI agent the patient record as it stood at one moment, and keep proof of what you gave it.
+</p>
 
-For example, an agent helping a nurse assess a patient on arrival may have the patient’s symptoms and vital signs. By the time another agent helps write the discharge summary, the chart may also include imaging reports and the care team’s notes.
+---
 
-The Clinical State Protocol (CSP) defines how to capture this **clinical context** for a single decision. A **snapshot** contains the parts of the chart available and permitted for that task, in [FHIR R5](https://hl7.org/fhir/R5/) format. A **receipt** records what the application sent. Researchers can use the two to compare the information agents received across runs.
+A lab draws blood at 09:00 and releases the result at 11:00. An agent that reviews the case at 10:00 has the order and nothing else. Replay that decision next week from today's chart and the agent reads a result that did not exist yet. Its answer improves, and the evaluation is wrong.
 
-## What could the agent see at 10:00?
+The Clinical State Protocol (CSP) answers one question: **what could this agent read at that moment?** You state the moment. CSP returns the records available then and a receipt with their hashes.
 
-A lab collects a blood sample at 09:00 and releases the result at 11:00. The result describes the patient’s blood at 09:00. If we give it to an agent evaluating the case at 10:00, we give the agent information from the future. Researchers call this **temporal leakage**.
+```python
+import csp
 
-| Question | Answer | Term |
+case = csp.Source()
+case.add("orders/potassium", text="Serum potassium ordered.", available_at="2026-01-01T09:00:00Z")
+case.add(
+    "results/potassium",
+    content={"value": 6.1, "unit": "mmol/L"},
+    valid_time="2026-01-01T09:00:00Z",  # when the blood was drawn
+    available_at="2026-01-01T11:00:00Z",  # when the lab released it
+)
+
+snapshot, receipt = csp.query({"asOf": "2026-01-01T10:00:00Z"}, case)
+print([item["reference"] for item in snapshot["items"]])
+# ['orders/potassium']
+
+snapshot, receipt = csp.query({"asOf": "2026-01-01T11:00:00Z"}, case)
+print([item["reference"] for item in snapshot["items"]])
+# ['orders/potassium', 'results/potassium']
+```
+
+CSP is a protocol with a small reference library in Python. The library has no dependencies, stores nothing, and runs no agent.
+
+## Install
+
+```sh
+pip install git+https://github.com/Charcot-AI/clinical-state-protocol
+```
+
+Python 3.10 or later.
+
+## Two clocks per record
+
+Every record carries two times, and most datasets keep only the first.
+
+| Time | Question it answers | In the example |
 | --- | --- | --- |
-| When did the measurement apply to the patient? | 09:00, when the lab collected the sample | Valid time |
-| When could the agent first see the result? | 11:00, when the lab released it in this system | Availability time |
+| `validTime` | When was this true of the patient? | 09:00, the blood draw |
+| `availableAt` | When could a reader first see it? | 11:00, the lab release |
 
-To replay a decision, set `asOf` to the time of that decision. At 10:00 the agent can see the order for the test. At 11:00 it can see both the order and the result.
+A request names a third time, `asOf`: the moment of the decision. CSP selects, for each record, the latest version available at `asOf`. A correction filed afterwards never rewrites what an earlier decision saw.
 
-## Replay the lab in two minutes
+## What you get back
 
-The example sends the same **request** twice, changing only `asOf`. Look for `ServiceRequest` (the order) in both snapshots and `Observation` (the result) only in the second. The `/_history/1` suffix in each receipt identifies version 1 of that record.
+| Object | What it holds |
+| --- | --- |
+| **Snapshot** | The items readable at `asOf`, in a fixed order. Each item has a `reference`, a `version`, its times, opaque `content`, and descriptors of attached files. |
+| **Receipt** | The hash of the snapshot and of each item, plus what the source declared about its history and the rules it applied. |
+| **Turn** | A record that ties the agent's output to the receipts and files it was given. |
 
-From the repository root, run the following with [uv](https://docs.astral.sh/uv/) installed. The example uses synthetic data and needs no clinical server or credentials. The local query expects authorized, projected input. The example supplies just the lab order and result, with a coverage record that confirms the history through both cutoffs.
+The same shape describes input and output. An item needs three fields: `reference`, `version`, `availableAt`. Everything else is optional, and the content can be FHIR, plain text, a PDF, or your own JSON.
 
-~~~sh
-uv sync
-PYTHONPATH=src uv run python - <<'PY'
-import json
-from pathlib import Path
+## Hand the snapshot to an agent
 
-from csp.core.as_of import query
-from csp.core.receipt import build_receipt
+Frameworks offer three places to put context: the prompt, a state object, and a file system. CSP produces a value for each and leaves the placement to you.
 
-lab = json.loads(Path("examples/lab.json").read_text())
-released = lab["atRelease"]
-versions = []
-for item in released["snapshot"]["evidence"]:
-    resource = item["resource"]
-    resource["meta"]["lastUpdated"] = item["availableAt"]
-    if resource["resourceType"] == "ServiceRequest":
-        resource["occurrenceDateTime"] = item["validTime"]
-    versions.append(resource)
+```python
+index = csp.text(snapshot)  # a short index for the prompt
+files = csp.tree(
+    snapshot, case
+)  # {"/clinical/README.md": ..., "/clinical/results/potassium.json": ...}
+state = snapshot  # plain JSON for a state key
+```
 
-metadata = released["receipt"]
-coverage = {**metadata["coverage"], "patient": released["request"]["patient"]}
-for name in ("beforeRelease", "atRelease"):
-    request = lab[name]["request"]
-    snapshot = query(request, versions, coverage=coverage)
-    payload = json.dumps(snapshot).encode("utf-8")
-    receipt = build_receipt(
-        payload,
-        payload,
-        policy=metadata["policy"],
-        projection=metadata["projection"],
-        coverage=metadata["coverage"],
-        delivery=metadata["delivery"],
-    )
-    print(request["asOf"], ", ".join(item["reference"] for item in snapshot["evidence"]))
-    print("  receipt:", ", ".join(
-        f'{item["reference"]}/_history/{item["version"]}' for item in receipt["artifacts"]
-    ))
-PY
-~~~
+`csp.tree` writes under one prefix and touches nothing else, so the clinical context sits beside whatever state and files your application already gives the agent.
 
-Output from the replay:
+Each example below is one short file that runs with `uv run`:
 
-~~~text
-2026-01-01T10:00:00Z ServiceRequest/lab-order
-  receipt: ServiceRequest/lab-order/_history/1
-2026-01-01T11:00:00Z ServiceRequest/lab-order, Observation/lab-result
-  receipt: ServiceRequest/lab-order/_history/1, Observation/lab-result/_history/1
-~~~
+| Example | Shows |
+| --- | --- |
+| [`quickstart.py`](examples/quickstart.py) | CSP alone, no model |
+| [`openai_compatible.py`](examples/openai_compatible.py) | OpenAI, OpenRouter, Gemini, xAI through one endpoint setting |
+| [`anthropic_messages.py`](examples/anthropic_messages.py) | The Anthropic Messages API |
+| [`langchain_tools.py`](examples/langchain_tools.py) | `query` and `read` as two tools |
+| [`deep_agent.py`](examples/deep_agent.py) | The file tree in a deep agent's file system |
+| [`mcp_client.json`](examples/mcp_client.json) | Claude Desktop, Claude Code, and Cursor over MCP |
 
-## What if the history is incomplete?
+## Files are read on demand
 
-An empty search today cannot tell us whether the result was still pending or an earlier version is missing. If the source cannot establish what was available, CSP requires the replay to stop with `historyUnavailable`. The [replay guide](docs/replay.md) explains how to check the history and whose permissions apply.
+A snapshot lists each attachment by media type, size, and SHA-256 digest. The bytes stay in the source until the agent asks.
 
-## Try the adapters
+```python
+pdf = csp.read(request, source, digest)
+```
 
-The [HAPI FHIR example](tests/test_hapi_integration.py) reads version history from a disposable FHIR R5 server. The [Model Context Protocol (MCP) example](tests/test_mcp_adapter.py) calls a read-only tool with an in-memory chart. Both use synthetic data. See [how to run each example](docs/resolvers.md#run-the-adapter-examples).
+`read` repeats the selection for the same request. A file outside the snapshot gets the same `notFound` as a file that never existed, so the answer reveals nothing about records the caller cannot see.
 
-## Continue with the guide you need
+## Record what the agent produced
 
-- [Concepts](docs/replay.md): tell a result that was still pending from a gap in the source history.
-- [JSON contract](docs/contract.md): build a request and read the snapshot and receipt fields.
-- [Conformance](docs/conformance.md): score a replay against synthetic cases.
-- [Resolvers](docs/resolvers.md): choose an implementation and see what agreement can show.
+```python
+turn, digest = csp.turn(
+    [receipt],
+    [{"type": "note", "content": "Hold potassium supplements."}],
+    producer={"model": "any-model"},
+)
+```
 
-[Apache-2.0 license](LICENSE).
+A turn names the receipts the agent was given, the files it read, and the items it produced. It has no `reference` or `version` until you save it.
+
+## When the history has gaps
+
+An empty result has two possible causes: the record was still pending, or the source lost an earlier version. A source declares how far its history is complete. If that does not reach `asOf`, CSP stops with `historyUnavailable` and returns no snapshot.
+
+## Use your FHIR data
+
+The core knows nothing about FHIR. A profile shipped in the same package maps FHIR R5 resources to items, including their times, patient, encounter, SMART scopes, and security labels.
+
+```python
+from csp import fhir
+
+source = fhir.Server("https://fhir.example.org/r5", coverage)  # reads version history
+snapshot, receipt = csp.query(
+    {"asOf": "2026-01-01T10:00:00Z", "subject": "Patient/example"}, source
+)
+```
+
+## Datasets
+
+A CSP dataset is a history saved to disk: one item version per line, files stored by digest, and optional samples made of a request and an expected output.
+
+```python
+case.save("dataset/")
+case = csp.Source("dataset/")
+```
+
+A sample stores the request and CSP computes its snapshot, so a sample cannot contain a record from after its own `asOf`. One layout serves inference, evaluation, fine-tuning, and episodes for reinforcement learning. See the [dataset format](docs/dataset.md).
+
+## How CSP fits with what you already use
+
+| Project | What it defines | With CSP |
+| --- | --- | --- |
+| [MCP](https://modelcontextprotocol.io) | How an agent calls tools | CSP ships as two MCP tools, `query_state` and `read_attachment` |
+| [MedLog](https://medlogprotocol.ai) | A log of each model call | The snapshot hash identifies the input in the log entry |
+| [MEDS](https://medical-event-data-standard.github.io) | Structured clinical events with one clock | CSP adds the availability clock, versions, files, and outputs |
+| [FHIR](https://hl7.org/fhir/R5/) | Clinical resources and their exchange | A profile maps resources to items and exports a turn as `Provenance` |
+| [OpenTelemetry](https://opentelemetry.io/docs/specs/semconv/gen-ai/) | Traces of model and agent calls | The snapshot hash goes on the span |
+
+## Check an implementation
+
+The contract is a set of JSON Schemas, and the repository carries synthetic cases with expected answers. A second implementation, written from the specification without importing the first, passes the same cases.
+
+```sh
+uv run pytest
+```
+
+## Documentation
+
+- [Contract](docs/contract.md): every field of the request, snapshot, receipt, and turn.
+- [Dataset format](docs/dataset.md): the layout on disk.
+- [Conformance](docs/conformance.md): score your own implementation.
+
+All data in this repository is synthetic.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+[Apache-2.0](LICENSE). CSP is developed by [Charcot](https://charcot.ai).

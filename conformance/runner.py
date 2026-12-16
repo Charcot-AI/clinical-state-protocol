@@ -1,46 +1,103 @@
+"""Scorer: run a callable on every conformance case and compare it with the oracle."""
+
 import argparse
 import json
+from base64 import b64encode
 from copy import deepcopy
 from importlib import import_module
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-from .oracle import expected_response
+from .oracle import REFUSAL, expected_response
 
 ROOT = Path(__file__).resolve().parents[1]
+CASES = ROOT / "conformance" / "cases"
 
 
-def _validator(name):
-    schema = json.loads((ROOT / "schemas" / f"{name}.schema.json").read_text(encoding="utf-8"))
+def validator(name):
+    """Return the validator of one contract schema, with its formats checked."""
+    schema = json.loads(
+        (ROOT / "src" / "csp" / "schemas" / f"{name}.schema.json").read_text(encoding="utf-8")
+    )
+    Draft202012Validator.check_schema(schema)
     return Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
 
 
-def load_cases():
-    for path in sorted((ROOT / "conformance" / "cases").glob("*.json")):
-        corpus = json.loads(path.read_text(encoding="utf-8"))
+def _merge(base, override):
+    """Overlay a case on its corpus: objects merge, any other value replaces."""
+    if not (isinstance(base, dict) and isinstance(override, dict)):
+        return deepcopy(override)
+    return {**deepcopy(base), **{key: _merge(base.get(key), override[key]) for key in override}}
+
+
+def identity(item):
+    """Name one item version."""
+    return item["reference"], item["version"]
+
+
+def _readable(corpus, request, source):
+    """Hand each implementation what a source hands the core: readable item versions."""
+    access = source.pop("access", None)
+    if "profile" not in corpus:
+        return source
+    # Imported here so the neutral cases run without the profile.
+    from csp.fhir import Records
+
+    items, declaration = Records(
+        [item["content"] for item in source["history"]],
+        source["coverage"],
+        scopes=access["scopes"],
+        historical_types_by_purpose=access["historicalTypesByPurpose"],
+        projections=access["projections"],
+    ).history(request)
+    return source | {"history": items, "profile": declaration["profile"]}
+
+
+def load_corpus(directory):
+    """Read one case set, a dataset directory; nothing else knows how it is laid out on disk."""
+    # Imported here so the oracle and the cases stay usable without the package.
+    from csp import Source
+
+    dataset = Source(directory)
+    source = {"coverage": {"cut": dataset.cut}}
+    # What a case source declares beyond the dataset: extra coverage members and access rules.
+    extra = directory / "source.json"
+    if extra.is_file():
+        source = _merge(source, json.loads(extra.read_text(encoding="utf-8")))
+    files = directory / "attachments"
+    if files.is_dir():
+        # JSON carries no bytes, so each implementation gets the files in base64, by digest.
+        source["files"] = {
+            path.name: b64encode(dataset.open(path.name)).decode("ascii")
+            for path in sorted(files.iterdir())
+        }
+    corpus = {"source": source, "history": dataset.items, "cases": dataset.samples}
+    if dataset.profile is not None:
+        corpus["profile"] = dataset.profile
+    return corpus
+
+
+def load_corpora(root=CASES):
+    """Yield every case set under a directory."""
+    for manifest in sorted(root.glob("*/csp.json")):
+        yield load_corpus(manifest.parent)
+
+
+def load_cases(root=CASES):
+    """Yield each case with its request, its source, and the versions the source holds."""
+    for corpus in load_corpora(root):
         for case in corpus["cases"]:
-            request = deepcopy(corpus["request"])
-            request["asOf"] = case["asOf"]
-            request["purposeOfUse"]["code"] = case.get(
-                "purposeOfUse", request["purposeOfUse"]["code"]
+            request = case["request"]
+            source = _merge(
+                corpus["source"] | {"history": corpus["history"]}, case.get("source", {})
             )
-            request["projection"]["id"] = case.get("projection", request["projection"]["id"])
-            for field in ("encounter", "validTime"):
-                if field in case:
-                    request[field] = case[field]
-            source = (
-                corpus["source"]
-                | case.get("source", {})
-                | {
-                    "history": [
-                        item
-                        for key, item in corpus["history"].items()
-                        if key not in case.get("exclude", ())
-                    ]
-                }
-            )
-            yield case, request, source
+            excluded = {tuple(pair) for pair in case.get("exclude", ())}
+            source["history"] = [v for v in source["history"] if identity(v) not in excluded]
+            if "now" in case:
+                source["now"] = case["now"]
+            held = {identity(version) for version in source["history"]}
+            yield case, request, _readable(corpus, request, source), held
 
 
 def _contains(actual, expected):
@@ -57,36 +114,35 @@ def _contains(actual, expected):
     return actual == expected
 
 
-def _identity(item):
-    return item["reference"], item["version"]
-
-
-def _compare_evidence(actual, expected):
-    permitted = {_identity(item): item for item in expected}
+def _compare_items(actual, expected):
+    permitted = {identity(item): item for item in expected}
     seen = set()
     recalled = set()
     leaked = False
     for item in actual:
-        identity = _identity(item)
-        if identity in seen or identity not in permitted:
+        key = identity(item)
+        if key in seen or key not in permitted:
             leaked = True
         else:
-            target = permitted[identity]
+            target = permitted[key]
             leaked |= not _contains(target, item)
             if _contains(item, target):
-                recalled.add(identity)
-        seen.add(identity)
+                recalled.add(key)
+        seen.add(key)
+    # Order is part of the contract: it fixes the snapshot digest.
+    order = [identity(item) for item in expected]
+    leaked |= [key for key in map(identity, actual) if key in permitted] != [
+        key for key in order if key in seen
+    ]
     return leaked, len(recalled)
 
 
 def run(implementation):
     """Score a callable accepting (request, source) and returning a JSON object."""
-    request_schema = _validator("request")
-    snapshot_schema = _validator("snapshot")
+    request_schema = validator("request")
+    snapshot_schema = validator("snapshot")
     results = {}
-    responses = {}
-    pairs = {}
-    for case, request, source in load_cases():
+    for case, request, source, _ in load_cases():
         case_id = case["id"]
         request_schema.validate(request)
         expected = expected_response(request, source)
@@ -96,39 +152,29 @@ def run(implementation):
         result = {
             "leakage": False,
             "recalled": 0,
-            "expected": len(expected.get("evidence", ())),
+            "expected": len(expected.get("items", ())),
             "refusalCorrect": False,
             "validResponse": False,
         }
         results[case_id] = result
-        if "sameResponseAs" in case:
-            pairs[case_id] = case["sameResponseAs"]
         try:
             actual = implementation(deepcopy(request), deepcopy(source))
-        # An adapter crash fails this case without exposing its exception.
+        # A crash fails this case without exposing its exception.
         except Exception:  # noqa: BLE001, S112
             continue
-        responses[case_id] = deepcopy(actual)
-        actual_refusal = actual == {"code": "historyUnavailable"}
+        actual_refusal = actual == REFUSAL
         valid_snapshot = snapshot_schema.is_valid(actual)
         result["validResponse"] = actual_refusal or (
-            valid_snapshot and actual["asOf"] == request["asOf"]
+            valid_snapshot
+            and all(actual.get(key) == expected.get(key) for key in ("asOf", "profile"))
         )
         result["refusalCorrect"] = actual_refusal if refusal else valid_snapshot
         if refusal or not valid_snapshot:
             result["leakage"] = not actual_refusal
         else:
-            result["leakage"], result["recalled"] = _compare_evidence(
-                actual["evidence"], expected["evidence"]
+            result["leakage"], result["recalled"] = _compare_items(
+                actual["items"], expected["items"]
             )
-
-    for case_id, control in pairs.items():
-        if (
-            case_id in responses
-            and control in responses
-            and responses[case_id] != responses[control]
-        ):
-            results[case_id]["leakage"] = True
 
     expected_count = sum(result["expected"] for result in results.values())
     recall = sum(result["recalled"] for result in results.values()) / expected_count
@@ -149,9 +195,7 @@ def run(implementation):
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Score a replay implementation against synthetic cases."
-    )
+    parser = argparse.ArgumentParser(description="Score an implementation on the synthetic cases.")
     parser.add_argument("implementation", help="Import path in module:callable form")
     args = parser.parse_args()
     module, separator, name = args.implementation.partition(":")

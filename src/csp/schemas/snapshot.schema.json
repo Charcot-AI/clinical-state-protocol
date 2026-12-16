@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Snapshot",
+  "description": "The items a caller could read at asOf, before transport truncation. The envelope does not validate content.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "0.2.0"
+    },
+    "asOf": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "profile": {
+      "type": "string",
+      "format": "uri",
+      "description": "Profile that the content follows, when there is one."
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    }
+  },
+  "required": [
+    "version",
+    "asOf",
+    "items"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "item": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable address of the item in the source."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Identifier of one immutable version."
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Item type, defined by the profile or the source."
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Whom or what the item is about."
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Grouping of the item, such as an encounter."
+        },
+        "validTime": {
+          "description": "When the fact applies: an instant or an interval.",
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "start",
+                "end"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "availableAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When this version could first be read in the queried channel."
+        },
+        "content": {
+          "description": "Any JSON value. Its meaning belongs to the profile."
+        },
+        "attachments": {
+          "description": "Files of this version, described but not embedded.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "mediaType": {
+                "type": "string",
+                "minLength": 1
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "SHA-256 of the file bytes."
+              }
+            },
+            "required": [
+              "mediaType",
+              "size",
+              "digest"
+            ]
+          }
+        },
+        "withdrawn": {
+          "type": "boolean",
+          "description": "True marks a version that withdraws the item."
+        }
+      },
+      "required": [
+        "reference",
+        "version",
+        "availableAt"
+      ]
+    }
+  }
+}

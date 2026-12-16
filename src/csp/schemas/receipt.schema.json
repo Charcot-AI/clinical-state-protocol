@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Receipt",
+  "description": "Describes the snapshot and, when there is one, the delivery. Validation checks the shape, not the integrity or authorization of the delivery.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "0.2.0"
+    },
+    "asOf": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "policy": {
+      "type": "object",
+      "properties": {
+        "historical": {
+          "type": "string",
+          "minLength": 1
+        },
+        "current": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "historical",
+        "current"
+      ],
+      "description": "Versions of the permission rules the source applied."
+    },
+    "projection": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "version"
+      ],
+      "description": "Projection the source applied."
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "cut": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Instant through which the source declares its history complete."
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "channel": {
+          "type": "string",
+          "minLength": 1
+        },
+        "manifestVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "end": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "cut"
+      ],
+      "description": "What the source declares about its history. Optional members limit the declaration."
+    },
+    "canonicalization": {
+      "const": "csp-jcs-v1"
+    },
+    "snapshotDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the canonical snapshot before transport truncation."
+    },
+    "bytesDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the exact payload at the declared delivery stage."
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "minLength": 1
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "SHA-256 of the canonical content and attachments of the version."
+          }
+        },
+        "required": [
+          "reference",
+          "version",
+          "digest"
+        ]
+      }
+    },
+    "delivery": {
+      "type": "object",
+      "properties": {
+        "mediaType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stage": {
+          "type": "string",
+          "minLength": 1
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "mediaType",
+        "stage",
+        "truncated"
+      ]
+    }
+  },
+  "required": [
+    "version",
+    "asOf",
+    "canonicalization",
+    "snapshotDigest",
+    "items"
+  ]
+}

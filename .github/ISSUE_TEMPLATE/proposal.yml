@@ -1,0 +1,22 @@
+name: Propose a change
+description: Suggest a change to the protocol or the library.
+title: "[Proposal]: "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: Do not include personal or health information. Use synthetic examples.
+  - type: textarea
+    id: need
+    attributes:
+      label: What is the need?
+      description: Describe the problem you want to solve.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: Say whether the contract, the schemas, or the conformance cases would change.
+    validations:
+      required: true
