@@ -13,9 +13,13 @@
 
 ---
 
-A lab draws blood at 09:00 and releases the result at 11:00. An agent that reviews the case at 10:00 has the order and nothing else. Replay that decision next week from today's chart and the agent reads a result that did not exist yet. Its answer improves, and the evaluation is wrong.
+A man leaves the emergency department after a CT scan rules out an aortic tear. The final report, released the next morning, describes a lung nodule. [The case is real](https://psnet.ahrq.gov/web-mm/fluidity-diagnostic-wet-reads). Now suppose an AI agent had summarized his visit at discharge, and its summary omits the nodule. Did the agent miss it?
 
-The Clinical State Protocol (CSP) answers one question: **what could this agent read at that moment?** You state the moment. CSP returns the records available then and a receipt with their hashes.
+Today's chart cannot answer. Results arrive after the decision, notes get corrected, reports are withdrawn. In one study, [1,095 of 2,644 patients](https://pubmed.ncbi.nlm.nih.gov/16027454) had results return after they went home. An evaluation, an audit, or a training set built from the present chart gives the agent facts it never had and hides others it did have.
+
+The Clinical State Protocol (CSP) is a small open protocol for what goes into a clinical agent and what comes out. You name a moment. CSP returns the records that were readable then, in any format, with a receipt that hashes them. When the agent answers, a turn links its output to that receipt.
+
+Here is the same problem with a lab result released two hours after the blood draw:
 
 ```python
 import csp
@@ -38,7 +42,7 @@ print([item["reference"] for item in snapshot["items"]])
 # ['orders/potassium', 'results/potassium']
 ```
 
-CSP is a protocol with a small reference library in Python. The library has no dependencies, stores nothing, and runs no agent.
+CSP is a protocol and a Python package with no dependencies. It runs no agent and stores nothing. FHIR, MCP, LangChain, and deepagents connect beside it.
 
 ## Install
 
