@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "csp": {
+      "type": "http",
+      "url": "https://csp.example.test/mcp"
+    }
+  }
+}
