@@ -154,6 +154,9 @@ class Records:
                 raise ValueError("Unknown projection")
             fields = set(self._projections[projection["id"]])
         resources, coverage = self._load(request)
+        if "types" in request:
+            # A type outside the request must not decide whether the request is answered.
+            resources = [r for r in resources if r["resourceType"] in request["types"]]
         items = [to_item(resource) for resource in authorize(resources, request, **self._grant)]
         if fields is not None:
             # The envelope is read before the cut, so a projection cannot hide a time.

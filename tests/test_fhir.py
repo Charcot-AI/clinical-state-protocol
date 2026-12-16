@@ -134,6 +134,18 @@ def test_context_selects_the_document_of_that_encounter(imaging):
     assert receipt["coverage"] == COVERAGE
 
 
+def test_unreleased_result_does_not_refuse_a_request_for_other_types(result):
+    del result["issued"]
+    order = resources("lab")["ServiceRequest/lab-order", "1"]
+    source = Records([order, result], COVERAGE, scopes=["patient/*.rs"])
+
+    snapshot, _ = query({**REQUEST, "types": ["ServiceRequest"]}, source)
+
+    assert references(snapshot) == ["ServiceRequest/lab-order"]
+    with pytest.raises(HistoryUnavailable):
+        query(observations(), source)
+
+
 def test_document_without_a_period_is_placed_by_its_date(imaging):
     summary = imaging["DocumentReference/discharge-summary", "1"]
     assert "period" not in summary
