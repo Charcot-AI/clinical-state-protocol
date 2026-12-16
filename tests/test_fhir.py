@@ -156,6 +156,25 @@ def test_patient_grant_ignores_the_deletion_of_a_record_it_does_not_cover(result
     assert references(snapshot) == ["Observation/lab-result"]
 
 
+def test_receipt_names_the_projection_the_source_applied(result):
+    held = {"status": {"version": "2", "fields": ["resourceType", "id", "status"]}}
+    source = Records([result], COVERAGE, projections=held, scopes=["patient/*.rs"])
+    applied = {"id": "status", "version": "2"}
+
+    snapshot, receipt = query(observations({**REQUEST, "projection": applied}), source)
+
+    assert set(snapshot["items"][0]["content"]) == {"resourceType", "id", "status"}
+    assert receipt["projection"] == applied
+
+
+def test_projection_version_the_source_does_not_hold_is_refused(result):
+    held = {"status": {"version": "2", "fields": ["resourceType", "id", "status"]}}
+    source = Records([result], COVERAGE, projections=held, scopes=["patient/*.rs"])
+
+    with pytest.raises(ValueError, match="Unknown projection"):
+        query(observations({**REQUEST, "projection": {"id": "status", "version": "1"}}), source)
+
+
 def test_document_without_a_period_is_placed_by_its_date(imaging):
     summary = imaging["DocumentReference/discharge-summary", "1"]
     assert "period" not in summary

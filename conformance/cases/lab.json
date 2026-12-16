@@ -36,26 +36,32 @@
         ]
       },
       "projections": {
-        "lab": [
-          "resourceType",
-          "id",
-          "meta",
-          "status",
-          "intent",
-          "code",
-          "subject",
-          "basedOn",
-          "occurrenceDateTime",
-          "effectiveDateTime",
-          "issued",
-          "valueQuantity"
-        ],
-        "lab-status": [
-          "resourceType",
-          "id",
-          "meta",
-          "status"
-        ]
+        "lab": {
+          "version": "1",
+          "fields": [
+            "resourceType",
+            "id",
+            "meta",
+            "status",
+            "intent",
+            "code",
+            "subject",
+            "basedOn",
+            "occurrenceDateTime",
+            "effectiveDateTime",
+            "issued",
+            "valueQuantity"
+          ]
+        },
+        "lab-status": {
+          "version": "1",
+          "fields": [
+            "resourceType",
+            "id",
+            "meta",
+            "status"
+          ]
+        }
       }
     }
   },

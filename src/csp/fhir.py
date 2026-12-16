@@ -228,9 +228,11 @@ class Records:
         projection = request.get("projection")
         fields = None
         if self._projections is not None:
-            if projection is None or projection["id"] not in self._projections:
+            held = self._projections.get((projection or {}).get("id"))
+            # The receipt names the rule applied, so a version not held is refused, not echoed.
+            if held is None or held["version"] != projection["version"]:
                 raise ValueError("Unknown projection")
-            fields = set(self._projections[projection["id"]])
+            fields = set(held["fields"])
         resources, coverage = self._load(request)
         if "types" in request:
             # A type outside the request must not decide whether the request is answered.

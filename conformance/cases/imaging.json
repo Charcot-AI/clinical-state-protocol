@@ -36,26 +36,29 @@
         ]
       },
       "projections": {
-        "imaging": [
-          "resourceType",
-          "id",
-          "meta",
-          "status",
-          "code",
-          "type",
-          "subject",
-          "encounter",
-          "context",
-          "started",
-          "effectiveDateTime",
-          "issued",
-          "period",
-          "date",
-          "study",
-          "description",
-          "conclusion",
-          "valueQuantity"
-        ]
+        "imaging": {
+          "version": "1",
+          "fields": [
+            "resourceType",
+            "id",
+            "meta",
+            "status",
+            "code",
+            "type",
+            "subject",
+            "encounter",
+            "context",
+            "started",
+            "effectiveDateTime",
+            "issued",
+            "period",
+            "date",
+            "study",
+            "description",
+            "conclusion",
+            "valueQuantity"
+          ]
+        }
       }
     }
   },

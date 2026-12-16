@@ -28,6 +28,7 @@
     "asOf",
     "items"
   ],
+  "additionalProperties": false,
   "$defs": {
     "item": {
       "type": "object",
