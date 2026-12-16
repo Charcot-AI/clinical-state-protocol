@@ -4,10 +4,13 @@ It shares no code with the reference core, so agreement between the two on the
 conformance cases is evidence about the contract and not about one codebase.
 """
 
+import hashlib
+from base64 import b64decode
 from datetime import datetime
 from itertools import pairwise
 
 REFUSAL = {"code": "historyUnavailable"}
+NOT_FOUND = {"code": "notFound"}
 
 
 class _Refuse(Exception):
@@ -107,3 +110,21 @@ def replay(request, source):
     if "profile" in source:
         snapshot["profile"] = source["profile"]
     return snapshot
+
+
+def fetch(request, source, digest):
+    """Answer a read over a synthetic source, as the bytes of a file or a refusal."""
+    snapshot = replay(request, source)
+    if "items" not in snapshot:
+        return snapshot
+    # Only a file that the answer to this very request lists may leave the source.
+    listed = any(
+        entry.get("digest") == digest
+        for item in snapshot["items"]
+        for entry in item.get("attachments", [])
+    )
+    stored = source.get("files", {}).get(digest) if listed else None
+    data = b64decode(stored) if isinstance(stored, str) else None
+    if data is None or hashlib.sha256(data).hexdigest() != digest:
+        return dict(NOT_FOUND)
+    return data

@@ -1,4 +1,6 @@
 import json
+from base64 import b64decode, b64encode
+from hashlib import sha256
 from pathlib import Path
 
 import anyio
@@ -7,7 +9,7 @@ import pytest
 
 from csp import query
 from csp.fhir import Records
-from csp.mcp import TOOL_NAME, create_http_app, create_mcp_server
+from csp.mcp import READ_TOOL_NAME, TOOL_NAME, create_http_app, create_mcp_server
 from tests.mcp_client import RESOURCE_SERVER_URL, call_tool, list_tools, token
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,15 +45,19 @@ def references(result):
     return [item["reference"] for item in result.structured_content["snapshot"]["items"]]
 
 
-def test_exposes_one_read_only_tool():
+def test_exposes_two_read_only_tools():
     server = create_mcp_server(Clinic(), resource_server_url=RESOURCE_SERVER_URL)
 
-    (tool,) = list_tools(server)
+    state, file = list_tools(server)
 
-    assert tool.name == TOOL_NAME == "query_state"
-    assert tool.annotations.read_only_hint is True
-    assert tool.annotations.destructive_hint is False
-    assert "asOf" in tool.input_schema["properties"]
+    assert state.name == TOOL_NAME == "query_state"
+    assert file.name == READ_TOOL_NAME == "read_attachment"
+    for tool in (state, file):
+        assert tool.annotations.read_only_hint is True
+        assert tool.annotations.destructive_hint is False
+    assert "asOf" in state.input_schema["properties"]
+    assert set(file.input_schema["required"]) == {"request", "digest"}
+    assert file.input_schema["properties"]["request"] == state.input_schema
 
 
 def test_tool_returns_the_snapshot_and_receipt_of_a_direct_query():
@@ -198,3 +204,93 @@ def test_http_transport_admits_only_a_token_issued_for_this_server(header, statu
 
     assert response.status_code == status
     assert len(clinic.callers) == (status == 200)
+
+
+SIGNED = b"%PDF-1.4 synthetic signed lab report"
+SIGNED_DIGEST = sha256(SIGNED).hexdigest()
+REPORT = next(r for r in RESOURCES if r["resourceType"] == "DiagnosticReport") | {
+    "presentedForm": [{"contentType": "application/pdf", "data": b64encode(SIGNED).decode("ascii")}]
+}
+WITH_FILE = [REPORT if r["resourceType"] == "DiagnosticReport" else r for r in RESOURCES]
+REPORTS = token(**GRANT).model_copy(update={"scopes": ["patient/DiagnosticReport.rs"]})
+FILES_REQUEST = {
+    **LAB["request"],
+    "asOf": REPORT["meta"]["lastUpdated"],
+    "projection": {"id": "report-files", "version": "1"},
+}
+
+
+class Archive(Clinic):
+    """A clinic whose report carries a file, under a projection that keeps it."""
+
+    def __call__(self, access_token):
+        self.callers.append(access_token)
+        fields = ["resourceType", "id", "meta", "status", "subject", "presentedForm"]
+        return Records(
+            WITH_FILE,
+            LAB["source"]["coverage"],
+            projections={"report-files": {"version": "1", "fields": fields}},
+            scopes=access_token.scopes,
+            claims=access_token.claims,
+        )
+
+
+def read_file(clinic, digest=SIGNED_DIGEST, *, request=FILES_REQUEST, access_token=REPORTS):
+    arguments = {"request": request, "digest": digest}
+    return call_tool(clinic, arguments, access_token=access_token, name=READ_TOOL_NAME)
+
+
+def test_read_tool_returns_the_file_as_an_embedded_resource_with_its_media_type():
+    result = read_file(Archive())
+
+    assert result.is_error is False
+    (content,) = result.content
+    assert content.type == "resource"
+    assert content.resource.mime_type == "application/pdf"
+    assert b64decode(content.resource.blob) == SIGNED
+    assert SIGNED_DIGEST in str(content.resource.uri)
+
+
+def test_read_tool_gives_one_refusal_for_every_file_it_does_not_return():
+    before = {**FILES_REQUEST, "asOf": "2026-01-01T09:00:00Z"}
+    refusals = [
+        read_file(Archive(), "0" * 64),
+        read_file(Archive(), request=before),
+        read_file(Archive(), access_token=token(**GRANT)),
+        read_file(Archive(), access_token=token(**{**GRANT, "patient": "Patient/other"})),
+    ]
+
+    for result in refusals:
+        assert result.is_error is True
+        assert result.structured_content == {"code": "notFound"}
+        assert result.content == refusals[0].content
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"request": FILES_REQUEST},
+        {"request": FILES_REQUEST, "digest": "not-a-digest"},
+        {"request": {**FILES_REQUEST, "breakGlass": True}, "digest": SIGNED_DIGEST},
+        {**FILES_REQUEST, "digest": SIGNED_DIGEST},
+    ],
+    ids=["no-digest", "malformed-digest", "unknown-request-member", "request-not-nested"],
+)
+def test_read_tool_rejects_invalid_arguments_before_the_source(arguments):
+    clinic = Archive()
+
+    result = call_tool(clinic, arguments, access_token=REPORTS, name=READ_TOOL_NAME)
+
+    assert result.is_error is True
+    assert result.structured_content["code"] == "invalidRequest"
+    assert clinic.callers == []
+
+
+def test_read_tool_rejects_a_token_for_another_server_before_the_source():
+    clinic = Archive()
+    other = token(resource="https://other-server.example.test/mcp", **GRANT)
+
+    result = read_file(clinic, access_token=other)
+
+    assert result.structured_content["code"] == "unauthorized"
+    assert clinic.callers == []

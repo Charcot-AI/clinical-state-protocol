@@ -1,7 +1,8 @@
-"""MCP binding: one read-only tool that answers a Request with a Snapshot and a Receipt."""
+"""MCP binding: read-only tools that answer a Request with a Snapshot or one of its files."""
 
 import json
 import time
+from base64 import b64encode
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -13,15 +14,32 @@ from mcp.server.lowlevel import Server
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import AnyHttpUrl, ValidationError
 
-from csp import HistoryUnavailable, query
-from csp.core import VERSION
+from csp import HistoryUnavailable, NotFound, query
+from csp.core import VERSION, attachment
 
 TOOL_NAME = "query_state"
+READ_TOOL_NAME = "read_attachment"
 REQUEST_SCHEMA = json.loads(
     (Path(__file__).resolve().parents[2] / "schemas" / "request.schema.json").read_text("utf-8")
 )
 _VALIDATOR = Draft202012Validator(
     REQUEST_SCHEMA, format_checker=Draft202012Validator.FORMAT_CHECKER
+)
+# Reading a file takes the request that listed it and the digest that names it.
+READ_SCHEMA = {
+    "type": "object",
+    "required": ["request", "digest"],
+    "additionalProperties": False,
+    "properties": {
+        "request": REQUEST_SCHEMA,
+        "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    },
+}
+_READ_VALIDATOR = Draft202012Validator(
+    READ_SCHEMA, format_checker=Draft202012Validator.FORMAT_CHECKER
+)
+_READ_ONLY = types.ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False
 )
 _DELIVERY = {"mediaType": "application/json", "stage": "mcp-tool-result", "truncated": False}
 
@@ -51,26 +69,44 @@ def _result(payload, *, is_error=False):
     )
 
 
+def _file(descriptor, data):
+    # An embedded resource carries the media type, so a client can hand over audio or a PDF.
+    resource = types.BlobResourceContents(
+        uri=f"urn:sha256:{descriptor['digest']}",
+        mime_type=descriptor["mediaType"],
+        blob=b64encode(data).decode("ascii"),
+    )
+    return types.CallToolResult(
+        content=[types.EmbeddedResource(type="resource", resource=resource)], is_error=False
+    )
+
+
 def create_mcp_server(open_source, *, resource_server_url, now=None, server_name="csp"):
-    """Build a read-only MCP server whose single tool queries the state at a cutoff.
+    """Build a read-only MCP server that queries the state at a cutoff and reads its files.
 
     `open_source(token)` returns the source for one caller. The source reads with
     its own credentials, so the caller's bearer token never reaches the backend.
     """
-    tool = types.Tool(
-        name=TOOL_NAME,
-        description="Return the items a caller could read at a cutoff, with a receipt.",
-        input_schema=REQUEST_SCHEMA,
-        annotations=types.ToolAnnotations(
-            readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False
+    tools = [
+        types.Tool(
+            name=TOOL_NAME,
+            description="Return the items a caller could read at a cutoff, with a receipt.",
+            input_schema=REQUEST_SCHEMA,
+            annotations=_READ_ONLY,
         ),
-    )
+        types.Tool(
+            name=READ_TOOL_NAME,
+            description="Return a file listed in the snapshot that answers the request.",
+            input_schema=READ_SCHEMA,
+            annotations=_READ_ONLY,
+        ),
+    ]
 
     async def list_tools(_ctx, _params):
-        return types.ListToolsResult(tools=[tool])
+        return types.ListToolsResult(tools=tools)
 
     async def call_tool(_ctx, params):
-        if params.name != TOOL_NAME:
+        if params.name not in (TOOL_NAME, READ_TOOL_NAME):
             return _result({"code": "unknownTool"}, is_error=True)
         token = _valid_token(resource_server_url)
         if token is None:
@@ -78,15 +114,20 @@ def create_mcp_server(open_source, *, resource_server_url, now=None, server_name
                 {"code": "unauthorized", "message": "Invalid or missing bearer token"},
                 is_error=True,
             )
-        request = params.arguments or {}
-        error = next(_VALIDATOR.iter_errors(request), None)
+        arguments = params.arguments or {}
+        reading = params.name == READ_TOOL_NAME
+        error = next((_READ_VALIDATOR if reading else _VALIDATOR).iter_errors(arguments), None)
         try:
             if error is not None:
                 raise ValueError(error.message)
-            snapshot, receipt = query(request, open_source(token), now=now, delivery=_DELIVERY)
-        # The refusal carries no detail, so it cannot reveal what the caller may not read.
-        except HistoryUnavailable:
-            return _result({"code": HistoryUnavailable.code}, is_error=True)
+            source = open_source(token)
+            if reading:
+                snapshot, _ = query(arguments["request"], source, now=now)
+                return _file(*attachment(snapshot, source, arguments["digest"]))
+            snapshot, receipt = query(arguments, source, now=now, delivery=_DELIVERY)
+        # A refusal carries no detail, so it cannot reveal what the caller may not read.
+        except (HistoryUnavailable, NotFound) as refusal:
+            return _result({"code": refusal.code}, is_error=True)
         except ValueError as exc:
             return _result({"code": "invalidRequest", "message": str(exc)}, is_error=True)
         return _result({"snapshot": snapshot, "receipt": receipt})

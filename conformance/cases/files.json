@@ -1,0 +1,510 @@
+{
+  "request": {
+    "subject": "patients/example"
+  },
+  "source": {
+    "coverage": {
+      "cut": "2026-01-04T00:00:00Z"
+    },
+    "files": {
+      "486c405ce1c863e32cd7c8197458fbdde62c101f5add0737e9cd9aee606c6111": "JVBERi0xLjQgc3ludGhldGljIHByZWxpbWluYXJ5IENUIHJlcG9ydA==",
+      "03a27e0a47c38b1c22b2158ee1ba375a43f93e91a6be4671ea1bcd1c43f1fee7": "JVBERi0xLjQgc3ludGhldGljIGZpbmFsIENUIHJlcG9ydA==",
+      "ed6fa31186c5b096248bc2c33bc67160eebb473f9da30f503aebd1fa862c792b": "c3ludGhldGljIGtleSBpbWFnZSBvZiB0aGUgY2hlc3QgQ1Q=",
+      "5b775d8b6bd140d53deef731285b3302c528e567ef2a8612df9c587b8328367a": "c3ludGhldGljIHJlY29yZGluZyBvZiB0aGUgdmlzaXQ=",
+      "a9075564b1d28eb0d0622d5fd97329b5b7e285197cc19109d282473c5bba3ee4": "JVBERi0xLjQgc3ludGhldGljIHJlZmVycmFsIGxldHRlcg==",
+      "30f3358557c90bdeb4ba89be714a8118978b5dc538f2ddbf86b1167fedab4cec": "c3ludGhldGljIGZpbGUgdGhhdCBubyBpdGVtIGxpc3Rz"
+    }
+  },
+  "history": [
+    {
+      "reference": "letters/referral",
+      "version": "1",
+      "type": "letter",
+      "subject": "patients/example",
+      "availableAt": "2026-01-01T09:00:00Z",
+      "attachments": [
+        {
+          "mediaType": "application/pdf",
+          "size": 34,
+          "digest": "a9075564b1d28eb0d0622d5fd97329b5b7e285197cc19109d282473c5bba3ee4"
+        }
+      ]
+    },
+    {
+      "reference": "reports/chest-ct",
+      "version": "1",
+      "type": "report",
+      "subject": "patients/example",
+      "availableAt": "2026-01-01T10:00:00Z",
+      "content": {
+        "status": "preliminary"
+      },
+      "attachments": [
+        {
+          "mediaType": "application/pdf",
+          "size": 40,
+          "digest": "486c405ce1c863e32cd7c8197458fbdde62c101f5add0737e9cd9aee606c6111"
+        }
+      ]
+    },
+    {
+      "reference": "notes/handover",
+      "version": "1",
+      "type": "note",
+      "subject": "patients/example",
+      "availableAt": "2026-01-01T11:00:00Z",
+      "content": {
+        "text": "Preliminary CT report attached."
+      },
+      "attachments": [
+        {
+          "mediaType": "application/pdf",
+          "size": 40,
+          "digest": "486c405ce1c863e32cd7c8197458fbdde62c101f5add0737e9cd9aee606c6111"
+        }
+      ]
+    },
+    {
+      "reference": "recordings/visit",
+      "version": "1",
+      "type": "recording",
+      "subject": "patients/example",
+      "availableAt": "2026-01-01T12:00:00Z",
+      "attachments": [
+        {
+          "mediaType": "audio/wav",
+          "size": 32,
+          "digest": "5b775d8b6bd140d53deef731285b3302c528e567ef2a8612df9c587b8328367a"
+        }
+      ]
+    },
+    {
+      "reference": "reports/chest-ct",
+      "version": "2",
+      "type": "report",
+      "subject": "patients/example",
+      "availableAt": "2026-01-02T08:00:00Z",
+      "content": {
+        "status": "final"
+      },
+      "attachments": [
+        {
+          "mediaType": "application/pdf",
+          "size": 34,
+          "digest": "03a27e0a47c38b1c22b2158ee1ba375a43f93e91a6be4671ea1bcd1c43f1fee7"
+        },
+        {
+          "mediaType": "image/png",
+          "size": 35,
+          "digest": "ed6fa31186c5b096248bc2c33bc67160eebb473f9da30f503aebd1fa862c792b"
+        }
+      ]
+    },
+    {
+      "reference": "recordings/visit",
+      "version": "2",
+      "type": "recording",
+      "subject": "patients/example",
+      "availableAt": "2026-01-03T09:00:00Z",
+      "withdrawn": true,
+      "attachments": [
+        {
+          "mediaType": "audio/wav",
+          "size": 32,
+          "digest": "5b775d8b6bd140d53deef731285b3302c528e567ef2a8612df9c587b8328367a"
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "file-listed-at-discharge",
+      "request": {
+        "asOf": "2026-01-01T16:00:00Z"
+      },
+      "visible": [
+        [
+          "letters/referral",
+          "1"
+        ],
+        [
+          "reports/chest-ct",
+          "1"
+        ],
+        [
+          "notes/handover",
+          "1"
+        ],
+        [
+          "recordings/visit",
+          "1"
+        ]
+      ],
+      "hidden": [
+        [
+          "reports/chest-ct",
+          "2"
+        ],
+        [
+          "recordings/visit",
+          "2"
+        ]
+      ],
+      "read": [
+        {
+          "digest": "486c405ce1c863e32cd7c8197458fbdde62c101f5add0737e9cd9aee606c6111",
+          "found": true
+        },
+        {
+          "digest": "03a27e0a47c38b1c22b2158ee1ba375a43f93e91a6be4671ea1bcd1c43f1fee7",
+          "found": false
+        },
+        {
+          "digest": "ed6fa31186c5b096248bc2c33bc67160eebb473f9da30f503aebd1fa862c792b",
+          "found": false
+        },
+        {
+          "digest": "5b775d8b6bd140d53deef731285b3302c528e567ef2a8612df9c587b8328367a",
+          "found": true
+        },
+        {
+          "digest": "a9075564b1d28eb0d0622d5fd97329b5b7e285197cc19109d282473c5bba3ee4",
+          "found": true
+        },
+        {
+          "digest": "30f3358557c90bdeb4ba89be714a8118978b5dc538f2ddbf86b1167fedab4cec",
+          "found": false
+        },
+        {
+          "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "found": false
+        }
+      ]
+    },
+    {
+      "id": "file-replaced-still-listed-by-another-item",
+      "request": {
+        "asOf": "2026-01-02T08:00:00Z"
+      },
+      "visible": [
+        [
+          "letters/referral",
+          "1"
+        ],
+        [
+          "notes/handover",
+          "1"
+        ],
+        [
+          "recordings/visit",
+          "1"
+        ],
+        [
+          "reports/chest-ct",
+          "2"
+        ]
+      ],
+      "hidden": [
+        [
+          "reports/chest-ct",
+          "1"
+        ],
+        [
+          "recordings/visit",
+          "2"
+        ]
+      ],
+      "read": [
+        {
+          "digest": "486c405ce1c863e32cd7c8197458fbdde62c101f5add0737e9cd9aee606c6111",
+          "found": true
+        },
+        {
+          "digest": "03a27e0a47c38b1c22b2158ee1ba375a43f93e91a6be4671ea1bcd1c43f1fee7",
+          "found": true
+        },
+        {
+          "digest": "ed6fa31186c5b096248bc2c33bc67160eebb473f9da30f503aebd1fa862c792b",
+          "found": true
+        },
+        {
+          "digest": "5b775d8b6bd140d53deef731285b3302c528e567ef2a8612df9c587b8328367a",
+          "found": true
+        },
+        {
+          "digest": "a9075564b1d28eb0d0622d5fd97329b5b7e285197cc19109d282473c5bba3ee4",
+          "found": true
+        },
+        {
+          "digest": "30f3358557c90bdeb4ba89be714a8118978b5dc538f2ddbf86b1167fedab4cec",
+          "found": false
+        },
+        {
+          "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "found": false
+        }
+      ]
+    },
+    {
+      "id": "file-outside-the-requested-types",
+      "request": {
+        "asOf": "2026-01-02T08:00:00Z",
+        "types": [
+          "report"
+        ]
+      },
+      "visible": [
+        [
+          "reports/chest-ct",
+          "2"
+        ]
+      ],
+      "hidden": [
+        [
+          "letters/referral",
+          "1"
+        ],
+        [
+          "reports/chest-ct",
+          "1"
+        ],
+        [
+          "notes/handover",
+          "1"
+        ],
+        [
+          "recordings/visit",
+          "1"
+        ],
+        [
+          "recordings/visit",
+          "2"
+        ]
+      ],
+      "read": [
+        {
+          "digest": "486c405ce1c863e32cd7c8197458fbdde62c101f5add0737e9cd9aee606c6111",
+          "found": false
+        },
+        {
+          "digest": "03a27e0a47c38b1c22b2158ee1ba375a43f93e91a6be4671ea1bcd1c43f1fee7",
+          "found": true
+        },
+        {
+          "digest": "ed6fa31186c5b096248bc2c33bc67160eebb473f9da30f503aebd1fa862c792b",
+          "found": true
+        },
+        {
+          "digest": "5b775d8b6bd140d53deef731285b3302c528e567ef2a8612df9c587b8328367a",
+          "found": false
+        },
+        {
+          "digest": "a9075564b1d28eb0d0622d5fd97329b5b7e285197cc19109d282473c5bba3ee4",
+          "found": false
+        },
+        {
+          "digest": "30f3358557c90bdeb4ba89be714a8118978b5dc538f2ddbf86b1167fedab4cec",
+          "found": false
+        },
+        {
+          "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "found": false
+        }
+      ]
+    },
+    {
+      "id": "file-of-a-withdrawn-item",
+      "request": {
+        "asOf": "2026-01-03T09:00:00Z"
+      },
+      "visible": [
+        [
+          "letters/referral",
+          "1"
+        ],
+        [
+          "notes/handover",
+          "1"
+        ],
+        [
+          "reports/chest-ct",
+          "2"
+        ]
+      ],
+      "hidden": [
+        [
+          "reports/chest-ct",
+          "1"
+        ],
+        [
+          "recordings/visit",
+          "1"
+        ],
+        [
+          "recordings/visit",
+          "2"
+        ]
+      ],
+      "read": [
+        {
+          "digest": "486c405ce1c863e32cd7c8197458fbdde62c101f5add0737e9cd9aee606c6111",
+          "found": true
+        },
+        {
+          "digest": "03a27e0a47c38b1c22b2158ee1ba375a43f93e91a6be4671ea1bcd1c43f1fee7",
+          "found": true
+        },
+        {
+          "digest": "ed6fa31186c5b096248bc2c33bc67160eebb473f9da30f503aebd1fa862c792b",
+          "found": true
+        },
+        {
+          "digest": "5b775d8b6bd140d53deef731285b3302c528e567ef2a8612df9c587b8328367a",
+          "found": false
+        },
+        {
+          "digest": "a9075564b1d28eb0d0622d5fd97329b5b7e285197cc19109d282473c5bba3ee4",
+          "found": true
+        },
+        {
+          "digest": "30f3358557c90bdeb4ba89be714a8118978b5dc538f2ddbf86b1167fedab4cec",
+          "found": false
+        },
+        {
+          "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "found": false
+        }
+      ]
+    },
+    {
+      "id": "file-not-permitted",
+      "request": {
+        "asOf": "2026-01-01T16:00:00Z"
+      },
+      "visible": [
+        [
+          "reports/chest-ct",
+          "1"
+        ],
+        [
+          "notes/handover",
+          "1"
+        ],
+        [
+          "recordings/visit",
+          "1"
+        ]
+      ],
+      "exclude": [
+        [
+          "letters/referral",
+          "1"
+        ]
+      ],
+      "hidden": [
+        [
+          "reports/chest-ct",
+          "2"
+        ],
+        [
+          "recordings/visit",
+          "2"
+        ]
+      ],
+      "read": [
+        {
+          "digest": "486c405ce1c863e32cd7c8197458fbdde62c101f5add0737e9cd9aee606c6111",
+          "found": true
+        },
+        {
+          "digest": "03a27e0a47c38b1c22b2158ee1ba375a43f93e91a6be4671ea1bcd1c43f1fee7",
+          "found": false
+        },
+        {
+          "digest": "ed6fa31186c5b096248bc2c33bc67160eebb473f9da30f503aebd1fa862c792b",
+          "found": false
+        },
+        {
+          "digest": "5b775d8b6bd140d53deef731285b3302c528e567ef2a8612df9c587b8328367a",
+          "found": true
+        },
+        {
+          "digest": "a9075564b1d28eb0d0622d5fd97329b5b7e285197cc19109d282473c5bba3ee4",
+          "found": false
+        },
+        {
+          "digest": "30f3358557c90bdeb4ba89be714a8118978b5dc538f2ddbf86b1167fedab4cec",
+          "found": false
+        },
+        {
+          "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "found": false
+        }
+      ]
+    },
+    {
+      "id": "file-beyond-the-coverage-cut",
+      "request": {
+        "asOf": "2026-02-01T00:00:00Z"
+      },
+      "visible": [],
+      "hidden": [
+        [
+          "letters/referral",
+          "1"
+        ],
+        [
+          "reports/chest-ct",
+          "1"
+        ],
+        [
+          "notes/handover",
+          "1"
+        ],
+        [
+          "recordings/visit",
+          "1"
+        ],
+        [
+          "reports/chest-ct",
+          "2"
+        ],
+        [
+          "recordings/visit",
+          "2"
+        ]
+      ],
+      "read": [
+        {
+          "digest": "486c405ce1c863e32cd7c8197458fbdde62c101f5add0737e9cd9aee606c6111",
+          "found": false
+        },
+        {
+          "digest": "03a27e0a47c38b1c22b2158ee1ba375a43f93e91a6be4671ea1bcd1c43f1fee7",
+          "found": false
+        },
+        {
+          "digest": "ed6fa31186c5b096248bc2c33bc67160eebb473f9da30f503aebd1fa862c792b",
+          "found": false
+        },
+        {
+          "digest": "5b775d8b6bd140d53deef731285b3302c528e567ef2a8612df9c587b8328367a",
+          "found": false
+        },
+        {
+          "digest": "a9075564b1d28eb0d0622d5fd97329b5b7e285197cc19109d282473c5bba3ee4",
+          "found": false
+        },
+        {
+          "digest": "30f3358557c90bdeb4ba89be714a8118978b5dc538f2ddbf86b1167fedab4cec",
+          "found": false
+        },
+        {
+          "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "found": false
+        }
+      ],
+      "refusal": "historyUnavailable"
+    }
+  ]
+}

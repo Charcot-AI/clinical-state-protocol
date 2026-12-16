@@ -1,8 +1,10 @@
 """FHIR R5 profile: resource versions become item versions, and a source serves them."""
 
 import re
+from base64 import b64decode
 from datetime import timezone
 from email.utils import parsedate_to_datetime
+from hashlib import sha256
 
 from csp.core import HistoryUnavailable, check_coverage, instant
 
@@ -21,6 +23,8 @@ _VALID_TIME = (
     "occurrencePeriod",
 )
 _VALID_TIME_BY_TYPE = {"ImagingStudy": ("started",), "DocumentReference": ("period", "date")}
+# The element of each resource type that holds its FHIR Attachments.
+_FILES = {"DocumentReference": "content", "DiagnosticReport": "presentedForm"}
 _DEFAULT_POLICY = {"historical": "1", "current": "1"}
 
 
@@ -65,9 +69,33 @@ def _available_at(resource, withdrawn):
         return None
 
 
-def to_item(resource):
-    """Convert one FHIR R5 resource version into an item version."""
+def _lift(resource):
+    """Split a resource into its content without inline bytes and the files lifted out."""
+    field = _FILES.get(resource["resourceType"])
+    if not isinstance(resource.get(field), list):
+        return resource, [], {}
+    entries, descriptors, files = [], [], {}
+    for entry in resource[field]:
+        # A document wraps each Attachment in a `content` entry; a report lists them directly.
+        holder = entry.get("attachment") if field == "content" else entry
+        try:
+            data = b64decode(holder["data"], validate=True)
+        # Without inline bytes there is nothing to hash, so the entry stays as it is.
+        except (KeyError, TypeError, ValueError):
+            entries.append(entry)
+            continue
+        digest = sha256(data).hexdigest()
+        media_type = holder.get("contentType") or "application/octet-stream"
+        descriptors.append({"mediaType": media_type, "size": len(data), "digest": digest})
+        files[digest] = data
+        holder = {key: value for key, value in holder.items() if key != "data"}
+        entries.append({**entry, "attachment": holder} if field == "content" else holder)
+    return {**resource, field: entries}, descriptors, files
+
+
+def _convert(resource):
     withdrawn = resource.get("status") == "entered-in-error"
+    content, descriptors, files = _lift(resource)
     item = {
         "reference": f"{resource['resourceType']}/{resource['id']}",
         "version": resource.get("meta", {}).get("versionId"),
@@ -77,10 +105,17 @@ def to_item(resource):
         "validTime": _valid_time(resource),
         # The core refuses a version whose availability the resource does not state.
         "availableAt": _available_at(resource, withdrawn),
-        "content": resource,
+        # The snapshot describes a file and never carries its bytes.
+        "content": content,
+        "attachments": descriptors or None,
         "withdrawn": withdrawn or None,
     }
-    return {key: value for key, value in item.items() if value is not None}
+    return {key: value for key, value in item.items() if value is not None}, files
+
+
+def to_item(resource):
+    """Convert one FHIR R5 resource version into an item version."""
+    return _convert(resource)[0]
 
 
 def _readable_types(scopes):
@@ -148,6 +183,7 @@ class Records:
         self._projections = projections
         self._policy = policy or _DEFAULT_POLICY
         self._grant = grant
+        self._files = {}
 
     def _load(self, request):
         return self._resources, self._coverage
@@ -166,15 +202,25 @@ class Records:
         if "types" in request:
             # A type outside the request must not decide whether the request is answered.
             resources = [r for r in resources if r["resourceType"] in request["types"]]
-        items = [to_item(resource) for resource in authorize(resources, request, **self._grant)]
-        if fields is not None:
-            # The envelope is read before the cut, so a projection cannot hide a time.
-            for item in items:
+        items, self._files = [], {}
+        for resource in authorize(resources, request, **self._grant):
+            item, files = _convert(resource)
+            if fields is not None:
+                # The envelope is read before the cut, so a projection cannot hide a time.
                 item["content"] = {k: v for k, v in item["content"].items() if k in fields}
+                # A file leaves with the element that held it.
+                if _FILES.get(item["type"]) not in fields and item.pop("attachments", None):
+                    files = {}
+            items.append(item)
+            self._files |= files
         declaration = {"coverage": coverage, "policy": self._policy, "profile": PROFILE}
         if projection is not None:
             declaration["projection"] = {"id": projection["id"], "version": projection["version"]}
         return items, {key: value for key, value in declaration.items() if value is not None}
+
+    def open(self, digest):
+        """Return the bytes of a file listed in the history this source last handed over."""
+        return self._files[digest]
 
 
 class Server(Records):

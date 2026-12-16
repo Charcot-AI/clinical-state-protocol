@@ -2,6 +2,7 @@
 
 import re
 from datetime import datetime, timezone
+from hashlib import sha256
 
 VERSION = "0.2.0"
 
@@ -26,6 +27,12 @@ class HistoryUnavailable(ValueError):
     """The source cannot show that its history answers this request."""
 
     code = "historyUnavailable"
+
+
+class NotFound(LookupError):
+    """No file with this digest can be read through this request."""
+
+    code = "notFound"
 
 
 def instant(value):
@@ -129,3 +136,20 @@ def select(request, versions, coverage):
             continue
         items.append(item)
     return {"version": VERSION, "asOf": as_of, "items": items}
+
+
+def attachment(snapshot, source, digest):
+    """Return the descriptor and the bytes of a file that the Snapshot lists."""
+    listed = (file for item in snapshot["items"] for file in item.get("attachments", ()))
+    descriptor = next((file for file in listed if file.get("digest") == digest), None)
+    try:
+        if descriptor is None:
+            raise LookupError
+        data = source.open(digest)
+        # Bytes that differ from the descriptor are not the file that was listed.
+        if sha256(data).hexdigest() != digest or len(data) != descriptor["size"]:
+            raise LookupError
+    # Every cause gets the same refusal, so it cannot reveal that a file exists.
+    except (AttributeError, LookupError, TypeError):  # no `open`, no file, or no bytes
+        raise NotFound("No readable file has this digest") from None
+    return descriptor, data
