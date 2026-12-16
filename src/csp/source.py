@@ -1,6 +1,7 @@
 """An in-memory source, and the dataset directory it opens and writes."""
 
 import json
+from copy import deepcopy
 from hashlib import sha256
 from mimetypes import MimeTypes
 from pathlib import Path
@@ -19,7 +20,8 @@ def _read_lines(directory):
     return [
         json.loads(line)
         for path in sorted(directory.glob("*.jsonl"))
-        for line in path.read_text(encoding="utf-8").splitlines()
+        # Only a line feed ends a record; a string may hold other line separators.
+        for line in path.read_text(encoding="utf-8").split("\n")
         if line.strip()
     ]
 
@@ -62,6 +64,10 @@ class Source:
         self.profile = manifest.get("profile")
         self.items = _read_lines(directory / "items")
         self.samples = _read_lines(directory / "samples")
+        # A missing or extra file of lines would change what the cut declares complete.
+        counts = manifest["counts"]
+        if (counts["items"], counts["samples"]) != (len(self.items), len(self.samples)):
+            raise ValueError("The dataset does not hold the counts it declares")
         self._directory = directory
 
     def add(
@@ -112,7 +118,8 @@ class Source:
         declaration = {"coverage": {"cut": self.cut or self._clock()}}
         if self.profile is not None:
             declaration["profile"] = self.profile
-        return list(self.items), declaration
+        # Copies, so a caller that edits a Snapshot does not rewrite the history.
+        return deepcopy(self.items), declaration
 
     def open(self, digest):
         """Return the bytes of a file by its SHA-256 hex digest."""
@@ -130,7 +137,8 @@ class Source:
     def save(self, path):
         """Write the history as a new dataset directory."""
         directory = Path(path)
-        if (directory / "csp.json").exists():
+        # Lines left by another dataset would be read as part of this history.
+        if any((directory / name).exists() for name in ("csp.json", "items", "samples")):
             raise FileExistsError("The directory already holds a dataset")
         files = {}
         for item in self.items:

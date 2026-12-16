@@ -46,28 +46,30 @@ def _relative(reference):
 
 
 def _claim(taken, stem, extension):
-    """Return a free path; a file never replaces another or sits where a directory is."""
+    """Return a free path; a file never replaces another file or a directory."""
     number = 1
     while True:
         path = f"{stem}{'' if number == 1 else f'-{number}'}{extension}"
-        if not any(
-            path == other or path.startswith(f"{other}/") or other.startswith(f"{path}/")
-            for other in taken
-        ):
+        if path not in taken:
             taken.add(path)
             return path
         number += 1
+
+
+def _directories(stems):
+    """Return every directory the stems need, so no file takes the name of one."""
+    return {stem[:end] for stem in stems for end, char in enumerate(stem) if char == "/"}
 
 
 def tree(snapshot, source, *, prefix="/clinical/"):
     """Return the Snapshot as files under `prefix`: an index, the items, and their files."""
     prefix = prefix if prefix.endswith("/") else f"{prefix}/"
     index = f"{prefix}README.md"
-    files, taken, paths = {index: ""}, {index}, {}
+    stems = [prefix + _relative(item["reference"]) for item in snapshot["items"]]
+    files, taken, paths = {index: ""}, {index} | _directories(stems), {}
     # A source without files has no `open`; its items are still delivered.
     attachments = hasattr(source, "open")
-    for item in snapshot["items"]:
-        stem = prefix + _relative(item["reference"])
+    for item, stem in zip(snapshot["items"], stems, strict=True):
         where = paths.setdefault((item["reference"], item["version"]), [])
         if "content" in item:
             content = item["content"]

@@ -21,7 +21,7 @@ Every `.jsonl` file is [JSON Lines](https://jsonlines.org/) in UTF-8. A reader t
 | `profile` | No | URI of the profile that the item content follows. It is copied to each Snapshot. |
 | `cut` | Yes | Date-time through which the history is complete. A request with a later `asOf` is refused with `historyUnavailable`. |
 | `availability` | Yes | `recorded` when the source recorded each `availableAt`. `assumed` when a conversion copied it from the valid time. |
-| `counts.items`, `counts.attachments`, `counts.samples` | Yes | Number of item versions, of files in `attachments/`, and of samples. |
+| `counts.items`, `counts.attachments`, `counts.samples` | Yes | Number of item versions, of files in `attachments/`, and of samples. A reader refuses a dataset whose item or sample count differs. |
 
 An `assumed` dataset does not support the visibility guarantee: it cannot show that an item was readable at its `availableAt`.
 

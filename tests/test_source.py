@@ -227,6 +227,57 @@ def test_tree_paths_stay_under_the_prefix_and_never_collide():
     assert not any(a != b and b.startswith(f"{a}/") for a in files for b in files)
 
 
+def test_tree_keeps_a_file_apart_from_a_directory_of_the_same_name():
+    source = csp.Source(clock=lambda: NOON)
+    source.add("exams/ct", text="Report.")
+    source.add("exams/ct.txt/addendum", text="Addendum.")
+    snapshot, _ = csp.query({"asOf": NOON}, source)
+
+    files = csp.tree(snapshot, source)
+
+    assert set(files) == {
+        "/clinical/README.md",
+        "/clinical/exams/ct-2.txt",
+        "/clinical/exams/ct.txt/addendum.txt",
+    }
+
+
+def test_snapshot_edit_does_not_rewrite_the_history():
+    source = csp.Source(clock=lambda: NOON)
+    source.add("notes/a", content={"note": "first"})
+
+    snapshot, _ = csp.query({"asOf": NOON}, source)
+    snapshot["items"][0]["content"]["note"] = "edited"
+
+    assert csp.query({"asOf": NOON}, source)[0]["items"][0]["content"] == {"note": "first"}
+
+
+def test_text_with_unicode_line_separators_survives_the_round_trip(tmp_path):
+    source = csp.Source(clock=lambda: NOON)
+    source.add("notes/a", text="first\u2028second\x85third")
+
+    source.save(tmp_path / "dataset")
+
+    assert csp.Source(tmp_path / "dataset").items == source.items
+
+
+def test_dataset_missing_declared_lines_is_refused(tmp_path):
+    source = csp.Source(clock=lambda: NOON)
+    source.add("notes/a", text="a")
+    source.save(tmp_path / "dataset")
+    (tmp_path / "dataset/items/items.jsonl").write_text("", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        csp.Source(tmp_path / "dataset")
+
+
+def test_save_refuses_a_directory_that_holds_lines(tmp_path):
+    (tmp_path / "dataset/items").mkdir(parents=True)
+
+    with pytest.raises(FileExistsError):
+        csp.Source().save(tmp_path / "dataset")
+
+
 def test_tree_delivers_items_of_a_source_without_files():
     class Plain:
         def history(self, request):
