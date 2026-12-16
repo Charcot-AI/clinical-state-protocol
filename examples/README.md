@@ -6,9 +6,9 @@ Each file shows the same four steps: build a `csp.Source`, ask it with `csp.quer
 | --- | --- |
 | [`quickstart.py`](quickstart.py) | CSP alone, no model: a potassium result that is from 09:00 but readable only at 11:00. |
 | [`openai_compatible.py`](openai_compatible.py) | The Snapshot as one message for any OpenAI-compatible endpoint. An image or a PDF goes in as a message part. |
-| [`anthropic.py`](anthropic.py) | The same, as Anthropic content blocks. |
-| [`langchain.py`](langchain.py) | `csp.query` and `csp.read` as the two tools of an agent. |
-| [`deepagents.py`](deepagents.py) | The Snapshot as files under `/clinical/`, next to the product's own files and state variables. |
+| [`anthropic_messages.py`](anthropic_messages.py) | The same, as Anthropic content blocks. |
+| [`langchain_tools.py`](langchain_tools.py) | `csp.query` and `csp.read` as the two tools of an agent. |
+| [`deep_agent.py`](deep_agent.py) | The Snapshot as files under `/clinical/`, next to the product's own files and state variables. |
 | [`mcp_client.json`](mcp_client.json) | Client configuration for the CSP MCP server. |
 | [`lab/`](lab/) | A dataset on disk, opened with `csp.Source("examples/lab")`. |
 
@@ -17,23 +17,23 @@ Each file shows the same four steps: build a `csp.Source`, ask it with `csp.quer
 From the repository root, with [uv](https://docs.astral.sh/uv/) installed:
 
 ```sh
-PYTHONPATH=src uv run python examples/quickstart.py
-PYTHONPATH=src uv run --group examples python examples/langchain.py
+uv run examples/quickstart.py
+uv run examples/langchain_tools.py
 ```
 
-The `examples` dependency group holds what the files import. `deepagents` needs Python 3.11 or later.
+Each file declares what it imports in its header, so uv installs it on the first run. The `examples` dependency group holds the same packages for the tests. `deepagents` needs Python 3.11 or later.
 
 Without a key, an example prints the context it built and stops. With a key, it calls the model and prints the answer and the Turn digest.
 
 | File | Key | Other settings |
 | --- | --- | --- |
 | `openai_compatible.py` | `OPENAI_API_KEY` | `OPENAI_BASE_URL` (default: OpenRouter), `OPENAI_MODEL` |
-| `anthropic.py` | `ANTHROPIC_API_KEY` | `ANTHROPIC_MODEL` |
-| `langchain.py`, `deepagents.py` | `OPENAI_API_KEY` | Edit `MODEL` to use another provider. |
+| `anthropic_messages.py` | `ANTHROPIC_API_KEY` | `ANTHROPIC_MODEL` |
+| `langchain_tools.py`, `deep_agent.py` | `OPENAI_API_KEY` | Edit `MODEL` to use another provider. |
 
 ## The agent's state stays yours
 
-CSP does not own the state of the agent. In `deepagents.py` the clinical context is one set of files under `/clinical/`, written by `csp.tree`. The `tenant` and `plan` variables and the file under `/workspace/` come from the product and sit next to it. Pass `prefix=` to `csp.tree` to mount the files elsewhere.
+CSP does not own the state of the agent. In `deep_agent.py` the clinical context is one set of files under `/clinical/`, written by `csp.tree`. The `tenant` and `plan` variables and the file under `/workspace/` come from the product and sit next to it. Pass `prefix=` to `csp.tree` to mount the files elsewhere.
 
 ## Connect an MCP client
 

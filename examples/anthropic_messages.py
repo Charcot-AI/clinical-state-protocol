@@ -1,16 +1,21 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = [
+#     "clinical-state-protocol",
+#     "anthropic>=0.80",
+# ]
+#
+# [tool.uv.sources]
+# clinical-state-protocol = { path = "..", editable = true }
+# ///
 """Anthropic Messages API: the Snapshot becomes the content blocks of one user message."""
 
 import json
 import os
-import sys
 from base64 import b64encode
 from pathlib import Path
 
 import csp
-
-# This file is named like the package it imports, so its directory leaves the import path.
-if __name__ == "__main__":
-    sys.path.pop(0)
 
 MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-5")
 SYSTEM = "Answer only from the chart you are given."

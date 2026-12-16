@@ -1,13 +1,19 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "clinical-state-protocol",
+#     "deepagents>=0.4",
+#     "langchain-openai>=1.0",
+# ]
+#
+# [tool.uv.sources]
+# clinical-state-protocol = { path = "..", editable = true }
+# ///
 """Deep Agents: the Snapshot is a set of files under /clinical/, next to the product's own state."""
 
 import os
-import sys
 
 import csp
-
-# This file is named like the package it imports, so its directory leaves the import path.
-if __name__ == "__main__":
-    sys.path.pop(0)
 
 MODEL = "openai:gpt-4.1-mini"
 NOW = "2026-01-01T11:00:00Z"

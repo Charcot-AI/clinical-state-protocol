@@ -7,7 +7,7 @@ The [visibility oracle](../conformance/oracle.py) is a small function that compu
 From the repository root, [set up uv and the dependencies](../README.md#replay-the-lab-in-two-minutes). Run this smoke check to see the scorer's output with the oracle as the callable:
 
 ~~~sh
-PYTHONPATH=src uv run python -m conformance.runner conformance.oracle:expected_response
+uv run python -m conformance.runner conformance.oracle:expected_response
 ~~~
 
 The output starts with:

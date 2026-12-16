@@ -28,7 +28,6 @@ def test_quickstart_shows_the_result_only_from_eleven():
         capture_output=True,
         text=True,
         check=True,
-        env={"PYTHONPATH": str(ROOT / "src")},
     )
     at_ten, at_eleven = run.stdout.split("State as of ")[1:]
 
@@ -38,7 +37,7 @@ def test_quickstart_shows_the_result_only_from_eleven():
     assert "orders/potassium" in at_eleven and RESULT in at_eleven
 
 
-@pytest.mark.parametrize("name", ["openai_compatible", "anthropic"])
+@pytest.mark.parametrize("name", ["openai_compatible", "anthropic_messages"])
 def test_message_example_delivers_the_snapshot_and_records_the_turn(name):
     example = load(name)
     seen = []
@@ -55,7 +54,7 @@ def test_message_example_delivers_the_snapshot_and_records_the_turn(name):
 
 
 def test_langchain_tools_answer_for_the_cutoff_they_are_given():
-    example = load("langchain")
+    example = load("langchain_tools")
     query_state, read_attachment = example["query_state"], example["read_attachment"]
 
     assert references(query_state("2026-01-01T10:00:00Z")) == ["orders/potassium", "ecg/strip"]
@@ -67,7 +66,7 @@ def test_langchain_tools_answer_for_the_cutoff_they_are_given():
 
 
 def test_deepagents_keeps_csp_files_under_clinical():
-    example = load("deepagents")
+    example = load("deep_agent")
 
     assert set(example["clinical"]) == {
         "/clinical/README.md",
@@ -93,17 +92,19 @@ def test_langchain_agent_calls_the_tools_and_records_the_turn():
     pytest.importorskip("langchain")
     from langchain_core.messages import AIMessage
 
-    example = load("langchain")
+    example = load("langchain_tools")
     now = "2026-01-01T11:00:00Z"
     image = example["query_state"](now)["items"][1]["attachments"][0]["digest"]
     example["received"].clear()
-    calls = [
-        {"name": "query_state", "args": {"as_of": now}, "id": "1"},
-        {"name": "read_attachment", "args": {"as_of": now, "digest": image}, "id": "2"},
-    ]
+    asked = {"name": "query_state", "args": {"as_of": now}, "id": "1"}
+    opened = {"name": "read_attachment", "args": {"as_of": now, "digest": image}, "id": "2"}
 
     turn = example["main"](
-        fake_model(AIMessage(content="", tool_calls=calls), AIMessage(content="Yes, 6.1 mmol/L."))
+        fake_model(
+            AIMessage(content="", tool_calls=[asked]),
+            AIMessage(content="", tool_calls=[opened]),
+            AIMessage(content="Yes, 6.1 mmol/L."),
+        )
     )
 
     assert [entry["attachments"] for entry in turn["input"]] == [[image]]
@@ -114,7 +115,7 @@ def test_deepagents_state_holds_saas_variables_next_to_the_clinical_files():
     pytest.importorskip("deepagents")
     from langchain_core.messages import AIMessage
 
-    example = load("deepagents")
+    example = load("deep_agent")
 
     turn, state = example["main"](fake_model(AIMessage(content="Yes, 6.1 mmol/L.")))
 

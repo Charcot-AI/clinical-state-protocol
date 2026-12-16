@@ -401,7 +401,7 @@ wheels = [
 [[package]]
 name = "clinical-state-protocol"
 version = "0.2.0"
-source = { virtual = "." }
+source = { editable = "." }
 
 [package.optional-dependencies]
 fhir-server = [

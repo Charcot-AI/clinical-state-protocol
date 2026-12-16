@@ -1,15 +1,21 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = [
+#     "clinical-state-protocol",
+#     "langchain>=1.0",
+#     "langchain-openai>=1.0",
+# ]
+#
+# [tool.uv.sources]
+# clinical-state-protocol = { path = "..", editable = true }
+# ///
 """LangChain: `csp.query` and `csp.read` as the two tools of an agent."""
 
 import os
-import sys
 from base64 import b64encode
 from pathlib import Path
 
 import csp
-
-# This file is named like the package it imports, so its directory leaves the import path.
-if __name__ == "__main__":
-    sys.path.pop(0)
 
 MODEL = "openai:gpt-4.1-mini"
 NOW = "2026-01-01T11:00:00Z"

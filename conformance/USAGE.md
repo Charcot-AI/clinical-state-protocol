@@ -1,7 +1,7 @@
 # Run the conformance cases
 
 ```sh
-PYTHONPATH=src uv run python -m conformance.runner my_adapter:replay
+uv run python -m conformance.runner my_adapter:replay
 ```
 
 Put the adapter module on the Python import path. Its callable takes two JSON
