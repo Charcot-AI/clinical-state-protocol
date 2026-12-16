@@ -39,6 +39,7 @@ No field is required: `{}` asks for everything the caller can read now. The Requ
 | `items` | Yes | Selected items before transport truncation, in the order below. The array can be empty. |
 | `items[].reference`, `items[].version` | Yes | Nonempty source reference and version identifier. |
 | `items[].availableAt` | Yes | Date-time when that version became readable in the source channel. |
+| `items[].availability` | No | `recorded` when the source recorded `availableAt`, `assumed` when it derived it. Absent means `recorded`. |
 | `items[].type` | No | Nonempty item type. |
 | `items[].subject`, `items[].context` | No | Nonempty strings matched by the request fields of the same name. |
 | `items[].validTime` | No | Date-time or interval the item applies to, when known. |
@@ -74,6 +75,7 @@ In Python, `csp.read(request, source, digest, *, now=None)` returns `bytes` or r
 | `items` | Yes | Records of the included versions, in snapshot order. The array can be empty. |
 | `items[].reference`, `items[].version` | Yes | Nonempty source reference and version identifier. |
 | `items[].digest` | Yes | SHA-256 of the canonical `content` and `attachments` of the item. |
+| `items[].availability` | No | The literal `"assumed"`, on the record of an item whose `availableAt` the source assumed. The record of a recorded item omits it. |
 | `policy` | No | Versions of the permission rules the source applied. |
 | `policy.historical`, `policy.current` | Yes | Nonempty version strings for the two access checks. |
 | `projection` | No | Projection the source applied. |

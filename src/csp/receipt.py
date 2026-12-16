@@ -102,6 +102,8 @@ def build_receipt(
                 "version": item["version"],
                 # The files of a version are part of what was shown.
                 "digest": item_digest(item),
+                # Only an assumed time is stated: it limits what the Receipt can show.
+                **({"availability": "assumed"} if item.get("availability") == "assumed" else {}),
             }
             for item in snapshot["items"]
         ],

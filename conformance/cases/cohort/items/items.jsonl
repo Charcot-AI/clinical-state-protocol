@@ -1,0 +1,4 @@
+{"reference": "notes/a-admission", "version": "1", "type": "note", "subject": "patients/a", "availableAt": "2026-01-01T09:00:00Z", "validTime": "2026-01-01T09:00:00Z", "content": "Chest pain for two hours."}
+{"reference": "notes/b-admission", "version": "1", "type": "note", "subject": "patients/b", "availableAt": "2026-01-01T10:00:00Z", "validTime": "2026-01-01T10:00:00Z", "content": "Fever since yesterday."}
+{"reference": "notes/c-admission", "version": "1", "type": "note", "subject": "patients/c", "availableAt": "2026-01-01T11:00:00Z", "validTime": "2026-01-01T11:00:00Z", "content": "Fall at home."}
+{"reference": "results/a-potassium", "version": "1", "type": "result", "subject": "patients/a", "availableAt": "2026-01-02T10:00:00Z", "availability": "recorded", "validTime": "2026-01-02T08:00:00Z", "content": {"potassium": 5.1, "unit": "mmol/L"}}

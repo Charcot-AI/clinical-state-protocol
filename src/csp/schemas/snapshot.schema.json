@@ -90,6 +90,13 @@
           "format": "date-time",
           "description": "When this version could first be read in the queried channel."
         },
+        "availability": {
+          "enum": [
+            "recorded",
+            "assumed"
+          ],
+          "description": "Whether the source recorded availableAt or assumed it. Absent means recorded."
+        },
         "content": {
           "description": "Any JSON value. Its meaning belongs to the profile."
         },

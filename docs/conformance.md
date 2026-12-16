@@ -7,6 +7,7 @@ Each case set is a directory in the [dataset layout](dataset.md): `items/` is th
 | [lab](../conformance/cases/lab/) | FHIR R5 | Release, amendments, retractions, restricted records, projections, and incomplete history. |
 | [imaging](../conformance/cases/imaging/) | FHIR R5 | A preliminary report replaced by a final one after discharge, a document released at the same instant, the context filter, and the clinical window. |
 | [wiki](../conformance/cases/wiki/) | None | Pages with no subject, a withdrawal, a file with no content, a request with no cutoff, and a coverage that declares only its cut. |
+| [cohort](../conformance/cases/cohort/) | None | A cut per subject in `coverage.jsonl`, a subject the file does not list, a request with no subject, assumed availability times with one recorded item, and a sample that holds a recorded Turn. |
 | [files](../conformance/cases/files/) | None | The [read](contract.md#a-read-returns-one-file-that-the-snapshot-lists): a listed file, a file later than the cutoff, a file listed by a second item, a file outside the requested types, a file of a withdrawn item, a file of an item the caller may not read, a file no item lists, and a digest no file has. |
 
 The [test oracle](../conformance/oracle.py) is a small function that computes the expected response of each case.
