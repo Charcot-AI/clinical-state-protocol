@@ -111,6 +111,24 @@ def test_langchain_agent_calls_the_tools_and_records_the_turn():
     assert turn["output"] == [{"type": "answer", "content": "Yes, 6.1 mmol/L."}]
 
 
+def test_langchain_answer_without_a_tool_call_is_a_turn_with_no_input():
+    pytest.importorskip("langchain")
+    from langchain_core.messages import AIMessage
+
+    turn = load("langchain_tools")["main"](fake_model(AIMessage(content="I did not look.")))
+
+    assert turn["input"] == []
+
+
+def test_langchain_file_is_read_only_at_a_cutoff_the_agent_asked_about():
+    example = load("langchain_tools")
+    image = example["query_state"]("2026-01-01T11:00:00Z")["items"][1]["attachments"][0]["digest"]
+
+    with pytest.raises(ValueError):
+        example["read_attachment"]("2026-01-01T08:00:00-03:00", image)
+    assert list(example["received"]) == ["2026-01-01T11:00:00Z"]
+
+
 def test_deepagents_state_holds_saas_variables_next_to_the_clinical_files():
     pytest.importorskip("deepagents")
     from langchain_core.messages import AIMessage

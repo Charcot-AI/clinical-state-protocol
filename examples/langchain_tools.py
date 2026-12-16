@@ -39,7 +39,8 @@ def query_state(as_of: str) -> dict:
 
 def read_attachment(as_of: str, digest: str) -> str:
     """Return, as base64, a file that `query_state` lists at `as_of`, by its digest."""
-    query_state(as_of)
+    if as_of not in received:
+        raise ValueError("Call query_state for this as_of first")
     data = csp.read({"asOf": as_of}, source, digest)
     received[as_of][1].append(digest)
     return b64encode(data).decode()
@@ -53,7 +54,8 @@ def main(model=MODEL):
     state = agent.invoke({"messages": [{"role": "user", "content": question}]})
     answer = state["messages"][-1].text
     # The Turn ties the answer to every Snapshot the tools returned and every file read.
-    receipts, read = zip(*received.values())
+    receipts = [receipt for receipt, _ in received.values()]
+    read = [digests for _, digests in received.values()]
     output = [{"type": "answer", "content": answer}]
     turn, digest = csp.turn(receipts, output, read=read, producer={"model": {"id": MODEL}})
     print(answer, f"\nturn {digest}")
