@@ -581,6 +581,13 @@ def test_save_refuses_a_directory_that_holds_coverage(tmp_path):
         csp.Source().save(tmp_path / "dataset")
 
 
+def test_save_refuses_a_directory_that_holds_files(tmp_path):
+    (tmp_path / "dataset/attachments").mkdir(parents=True)
+
+    with pytest.raises(FileExistsError):
+        csp.Source().save(tmp_path / "dataset")
+
+
 def test_tree_delivers_items_of_a_source_without_files():
     class Plain:
         def history(self, request):

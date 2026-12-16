@@ -11,7 +11,7 @@ from csp.core import VERSION, current_instant, instant, present
 # The built-in table only, so a media type does not depend on the machine.
 MEDIA_TYPES = MimeTypes()
 _AVAILABILITY = ("recorded", "assumed")
-_LAYOUT = ("csp.json", "coverage.jsonl", "items", "samples")
+_LAYOUT = ("csp.json", "coverage.jsonl", "items", "attachments", "samples")
 _DIGEST = frozenset("0123456789abcdef")
 
 
@@ -183,7 +183,7 @@ class Source:
     def save(self, path):
         """Write the history as a new dataset directory."""
         directory = Path(path)
-        # Lines left by another dataset would be read as part of this history.
+        # Lines and files left by another dataset would be read as part of this one.
         if any((directory / name).exists() for name in _LAYOUT):
             raise FileExistsError("The directory already holds a dataset")
         # A dataset that cannot be opened again is not written.
