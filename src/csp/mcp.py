@@ -19,11 +19,9 @@ from csp.core import VERSION, attachment
 
 TOOL_NAME = "query_state"
 READ_TOOL_NAME = "read_attachment"
-# A wheel carries the schemas inside the package; a checkout keeps them at the repository root.
-_SCHEMAS = Path(__file__).resolve().parent / "schemas"
-if not _SCHEMAS.is_dir():
-    _SCHEMAS = Path(__file__).resolve().parents[2] / "schemas"
-REQUEST_SCHEMA = json.loads((_SCHEMAS / "request.schema.json").read_text("utf-8"))
+REQUEST_SCHEMA = json.loads(
+    (Path(__file__).resolve().parent / "schemas" / "request.schema.json").read_text("utf-8")
+)
 # Reading a file takes the request that listed it and the digest that names it.
 READ_SCHEMA = {
     "type": "object",
