@@ -1,8 +1,4 @@
-"""A second resolver for the protocol, written apart from the `csp` package.
-
-It shares no code with the reference core, so agreement between the two on the
-conformance cases is evidence about the contract and not about one codebase.
-"""
+"""A second implementation of the query and the read; it shares no code with `csp`."""
 
 import hashlib
 from base64 import b64decode

@@ -24,9 +24,6 @@ _SCHEMAS = Path(__file__).resolve().parent / "schemas"
 if not _SCHEMAS.is_dir():
     _SCHEMAS = Path(__file__).resolve().parents[2] / "schemas"
 REQUEST_SCHEMA = json.loads((_SCHEMAS / "request.schema.json").read_text("utf-8"))
-_VALIDATOR = Draft202012Validator(
-    REQUEST_SCHEMA, format_checker=Draft202012Validator.FORMAT_CHECKER
-)
 # Reading a file takes the request that listed it and the digest that names it.
 READ_SCHEMA = {
     "type": "object",
@@ -37,9 +34,10 @@ READ_SCHEMA = {
         "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     },
 }
-_READ_VALIDATOR = Draft202012Validator(
-    READ_SCHEMA, format_checker=Draft202012Validator.FORMAT_CHECKER
-)
+_VALIDATORS = {
+    name: Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
+    for name, schema in ((TOOL_NAME, REQUEST_SCHEMA), (READ_TOOL_NAME, READ_SCHEMA))
+}
 _READ_ONLY = types.ToolAnnotations(
     readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False
 )
@@ -84,11 +82,9 @@ def _file(descriptor, data):
 
 
 def create_mcp_server(open_source, *, resource_server_url, now=None, server_name="csp"):
-    """Build a read-only MCP server that queries the state at a cutoff and reads its files.
-
-    `open_source(token)` returns the source for one caller. The source reads with
-    its own credentials, so the caller's bearer token never reaches the backend.
-    """
+    """Build a read-only MCP server that queries the state at a cutoff and reads its files."""
+    # `open_source(token)` returns the source for one caller. The source reads with
+    # its own credentials, so the caller's bearer token never reaches the backend.
     tools = [
         types.Tool(
             name=TOOL_NAME,
@@ -108,7 +104,7 @@ def create_mcp_server(open_source, *, resource_server_url, now=None, server_name
         return types.ListToolsResult(tools=tools)
 
     async def call_tool(_ctx, params):
-        if params.name not in (TOOL_NAME, READ_TOOL_NAME):
+        if params.name not in _VALIDATORS:
             return _result({"code": "unknownTool"}, is_error=True)
         token = _valid_token(resource_server_url)
         if token is None:
@@ -118,7 +114,7 @@ def create_mcp_server(open_source, *, resource_server_url, now=None, server_name
             )
         arguments = params.arguments or {}
         reading = params.name == READ_TOOL_NAME
-        error = next((_READ_VALIDATOR if reading else _VALIDATOR).iter_errors(arguments), None)
+        error = next(_VALIDATORS[params.name].iter_errors(arguments), None)
         try:
             if error is not None:
                 raise ValueError(error.message)

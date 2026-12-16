@@ -1,14 +1,12 @@
 import json
 from hashlib import sha256
-from pathlib import Path
 
 import pytest
-from jsonschema import Draft202012Validator
 
+from conformance.runner import ROOT, validator
 from csp import Source, query
 from csp.receipt import build_receipt, canonicalize
 
-ROOT = Path(__file__).resolve().parents[1]
 LAB = Source(ROOT / "examples/lab")
 # A dataset stores no snapshot: each sample is replayed, and pins the digest to expect.
 LAB_CASES = {
@@ -33,10 +31,7 @@ def receipt_metadata(case):
 def test_receipt_matches_lab_vector_and_schema(case):
     snapshot_json = json.dumps(case["snapshot"], separators=(",", ":")).encode("utf-8")
     receipt = build_receipt(snapshot_json, snapshot_json, **receipt_metadata(case))
-    schema = json.loads((ROOT / "schemas/receipt.schema.json").read_text(encoding="utf-8"))
-    Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER).validate(
-        receipt
-    )
+    validator("receipt").validate(receipt)
 
     assert receipt["snapshotDigest"] == case["snapshotDigest"]
     assert receipt["bytesDigest"] == sha256(snapshot_json).hexdigest()
@@ -144,10 +139,7 @@ def test_item_digest_covers_content_and_attachments_only():
 def test_receipt_states_only_what_was_declared():
     snapshot = {"version": "0.2.0", "asOf": "2025-11-20T12:00:00Z", "items": []}
     receipt = build_receipt(json.dumps(snapshot), coverage={"cut": "2025-12-01T00:00:00Z"})
-    schema = json.loads((ROOT / "schemas/receipt.schema.json").read_text(encoding="utf-8"))
-    Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER).validate(
-        receipt
-    )
+    validator("receipt").validate(receipt)
 
     assert set(receipt) == {
         "version",

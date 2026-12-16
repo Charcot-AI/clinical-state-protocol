@@ -1,8 +1,4 @@
-"""A second hash of a Turn, written apart from the `csp` package.
-
-Agreement with the reference digest on the conformance cases is evidence that
-the canonical form is fixed by the contract and not by one codebase.
-"""
+"""A second implementation of the Turn digest; it shares no code with `csp`."""
 
 import hashlib
 import json

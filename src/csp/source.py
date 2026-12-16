@@ -6,7 +6,7 @@ from hashlib import sha256
 from mimetypes import MimeTypes
 from pathlib import Path
 
-from csp.core import VERSION, current_instant, instant
+from csp.core import VERSION, current_instant, instant, present
 from csp.receipt import item_digest
 
 # The built-in table only, so a media type does not depend on the machine.
@@ -33,13 +33,10 @@ def _write_lines(path, values):
 
 
 class Source:
-    """A history held in memory: item versions, their files, and optional samples.
-
-    `items` is the plain list of item versions, so a version built elsewhere, such
-    as one from a profile or a withdrawal, is appended to it directly.
-    """
+    """A history held in memory: item versions, their files, and optional samples."""
 
     def __init__(self, path=None, *, clock=current_instant):
+        # A plain list: a version built elsewhere, such as a withdrawal, is appended to it.
         self.items = []
         self.samples = []
         self.profile = None
@@ -104,7 +101,7 @@ class Source:
             media_type = MEDIA_TYPES.guess_type(str(file))[0] or "application/octet-stream"
             item["attachments"] = [{"mediaType": media_type, "size": len(data), "digest": digest}]
             self._files[digest] = data
-        item = {key: value for key, value in item.items() if value is not None}
+        item = present(item)
         # Without a declared version, equal content and files are the same version.
         item["version"] = version or item_digest(item)
         for held in self.items:
@@ -165,7 +162,7 @@ class Source:
                 "samples": len(self.samples),
             },
         }
-        manifest = {key: value for key, value in manifest.items() if value is not None}
+        manifest = present(manifest)
         (directory / "csp.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         card = directory / "README.md"
         if not card.exists():
