@@ -58,6 +58,9 @@ class Source:
             raise ValueError("Unsupported dataset version")
         instant(manifest["cut"])
         self.cut = manifest["cut"]
+        # A null default is not an absent one: it would pass assumed times as recorded.
+        if "availability" in manifest and manifest["availability"] not in _AVAILABILITY:
+            raise ValueError("Unknown availability")
         self.availability = manifest.get("availability")
         self.profile = manifest.get("profile")
         self.items = _read_lines(directory / "items")
@@ -94,9 +97,11 @@ class Source:
             subjects.add(subject)
             cut = declaration.get("cut")
             instant(cut)
-            types = declaration.get("types", [""])
+            types = declaration.get("types", ["any"])
             if not isinstance(types, list) or not types:
                 raise ValueError("A coverage line that limits types names at least one")
+            if any(not (isinstance(kind, str) and kind) for kind in types):
+                raise ValueError("A coverage line names its types as text")
             if any(types.count(kind) > 1 for kind in types):
                 raise ValueError("A coverage line names each type once")
             window = declaration.get("window", {"start": cut, "end": cut})

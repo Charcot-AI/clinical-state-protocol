@@ -399,13 +399,17 @@ def test_recorded_default_gives_the_snapshot_of_a_dataset_without_default(tmp_pa
     assert csp.Source(tmp_path / "again").items == source.items
 
 
-@pytest.mark.parametrize("place", ["manifest", "item"])
+@pytest.mark.parametrize("place", ["manifest", "null-manifest", "item"])
 def test_unknown_availability_is_refused(tmp_path, place):
     source = csp.Source(clock=lambda: NOON)
     source.add("notes/a", text="a")
     directory = saved(tmp_path, source)
     if place == "manifest":
         edit_manifest(directory, availability="estimated")
+    elif place == "null-manifest":
+        manifest = json.loads((directory / "csp.json").read_text(encoding="utf-8"))
+        text = json.dumps(manifest | {"availability": None})
+        (directory / "csp.json").write_text(text, encoding="utf-8")
     else:
         line = json.dumps(source.items[0] | {"availability": "estimated"})
         (directory / "items/items.jsonl").write_text(line + "\n", encoding="utf-8")
@@ -621,10 +625,20 @@ def test_request_without_subject_is_refused_when_the_lines_share_nothing(first, 
         {"types": []},
         {"types": "note"},
         {"types": ["note", "note"]},
+        {"types": ["note", 7]},
+        {"types": [""]},
         {"window": {"start": EARLY}},
         {"window": window(1, 3) | {"end": "x"}},
     ],
-    ids=["no-type", "types-not-a-list", "type-twice", "window-without-end", "end-not-a-time"],
+    ids=[
+        "no-type",
+        "types-not-a-list",
+        "type-twice",
+        "type-not-text",
+        "empty-type",
+        "window-without-end",
+        "end-not-a-time",
+    ],
 )
 def test_coverage_line_with_an_unusable_limit_is_refused(tmp_path, limit):
     source = csp.Source(clock=lambda: NOON)
