@@ -135,14 +135,14 @@ snapshot, receipt = csp.query(
 
 ## Datasets
 
-A CSP dataset is a history saved to disk: one item version per line, files stored by digest, and optional samples made of a request and an expected output.
+A CSP dataset is a history saved to disk: one item version per line, files stored by digest, and optional samples made of a request with an expected output or a recorded Turn.
 
 ```python
 case.save("dataset/")
 case = csp.Source("dataset/")
 ```
 
-A sample stores the request and CSP computes its snapshot, so a sample cannot contain a record from after its own `asOf`. One layout serves inference, evaluation, fine-tuning, and episodes for reinforcement learning. See the [dataset format](docs/dataset.md).
+A sample stores the request and CSP computes its snapshot, so a sample cannot contain a record from after its own `asOf`. A reader can rerun the request, compare an output with the expected one or with a recorded Turn, and walk the items in order. See the [dataset format](docs/dataset.md).
 
 ## How CSP fits with what you already use
 

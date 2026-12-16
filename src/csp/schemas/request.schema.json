@@ -51,24 +51,10 @@
       "additionalProperties": false,
       "description": "Window over valid time with inclusive start and exclusive end."
     },
-    "purposeOfUse": {
-      "type": "object",
-      "properties": {
-        "system": {
-          "type": "string",
-          "format": "uri"
-        },
-        "code": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "required": [
-        "system",
-        "code"
-      ],
-      "additionalProperties": false,
-      "description": "Reason for access. The source decides whether to require it."
+    "purpose": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Reason for access, compared by the source as an exact string. The source decides whether to require it."
     },
     "projection": {
       "type": "object",
