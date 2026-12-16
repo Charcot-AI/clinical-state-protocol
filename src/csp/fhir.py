@@ -26,6 +26,28 @@ _VALID_TIME_BY_TYPE = {"ImagingStudy": ("started",), "DocumentReference": ("peri
 # The element of each resource type that holds its FHIR Attachments.
 _FILES = {"DocumentReference": "content", "DiagnosticReport": "presentedForm"}
 _DEFAULT_POLICY = {"historical": "1", "current": "1"}
+# Codes of the HL7 "AI Transparency on FHIR" guide, reused for the export of a Turn.
+_AI_ASSERTED = {
+    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationValue",
+    "code": "AIAST",
+    "display": "Artificial Intelligence asserted",
+}
+_AI_DEVICE = {
+    "coding": [
+        {
+            "system": "http://terminology.hl7.org/CodeSystem/AIdeviceTypeCS",
+            "code": "Artificial-Intelligence",
+        }
+    ]
+}
+_AUTHOR = {
+    "coding": [
+        {
+            "system": "http://terminology.hl7.org/CodeSystem/provenance-participant-type",
+            "code": "author",
+        }
+    ]
+}
 
 
 def _reference(value):
@@ -113,6 +135,56 @@ def to_item(resource):
         "withdrawn": withdrawn or None,
     }
     return {key: value for key, value in item.items() if value is not None}
+
+
+def label(resource):
+    """Return the resource marked as produced or changed by AI, as a resource-level label."""
+    meta = resource.get("meta", {})
+    labels = [entry for entry in meta.get("security", ()) if entry != _AI_ASSERTED]
+    return resource | {"meta": meta | {"security": [*labels, _AI_ASSERTED]}}
+
+
+def _used(kind, digest):
+    # A Snapshot and a file are not FHIR resources, so each is named by its digest.
+    return {"role": "source", "what": {"identifier": {"type": {"text": kind}, "value": digest}}}
+
+
+def _model(producer):
+    """Describe the model as a device. The producer is free-form, so every detail is optional."""
+    model = producer.get("model") if isinstance(producer, dict) else None
+    model = model if isinstance(model, dict) else {}
+    device = {"resourceType": "Device", "id": "model", "type": [_AI_DEVICE]}
+    if isinstance(model.get("id"), str) and model["id"]:
+        device["name"] = [{"value": model["id"], "type": "user-friendly-name"}]
+    if isinstance(model.get("version"), str) and model["version"]:
+        device["version"] = [{"value": model["version"]}]
+    return device
+
+
+def to_provenance(turn, targets):
+    """Convert a Turn into an R5 Provenance about the resources its output was saved as.
+
+    `targets` are the references the source assigned to the saved output.
+    """
+    targets = list(targets)
+    if not targets:
+        raise ValueError("A Provenance needs the reference of at least one saved output")
+    entities = []
+    for received in turn["input"]:
+        entities.append(_used("snapshotDigest", received["snapshotDigest"]))
+        entities += [
+            _used("attachmentDigest", digest) for digest in received.get("attachments", ())
+        ]
+    provenance = {
+        "resourceType": "Provenance",
+        "contained": [_model(turn.get("producer"))],
+        "target": [{"reference": reference} for reference in targets],
+        "occurredDateTime": turn["producedAt"],
+        "authorization": [{"concept": {"coding": [_AI_ASSERTED]}}],
+        "agent": [{"type": _AUTHOR, "role": [_AI_DEVICE], "who": {"reference": "#model"}}],
+        "entity": entities,
+    }
+    return {key: value for key, value in provenance.items() if value != []}
 
 
 def _readable_types(scopes):

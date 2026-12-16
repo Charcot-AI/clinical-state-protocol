@@ -1,12 +1,15 @@
-"""Digests that tie a Snapshot to the bytes that were delivered."""
+"""Digests that tie a Snapshot to the bytes that were delivered, and a Turn to its input."""
 
 import json
+from copy import deepcopy
 from hashlib import sha256
 
-from csp.core import VERSION
+from csp.core import VERSION, current_instant, instant
 
 CANONICALIZATION = "csp-jcs-v1"
 _HASHED = ("content", "attachments")
+# The source assigns these when it saves an output, so an output cannot carry them.
+_ASSIGNED = ("reference", "version", "availableAt")
 
 
 class _Number(str):
@@ -105,3 +108,45 @@ def build_receipt(
     }
     # A receipt states only what exists: an undeclared member is left out.
     return {key: value for key, value in receipt.items() if value is not None}
+
+
+def turn_digest(turn_json: str | bytes) -> str:
+    """Hash the original Turn JSON: SHA-256 of its csp-jcs-v1 form, extra members included."""
+    return sha256(canonicalize(turn_json)).hexdigest()
+
+
+def turn(receipts, output, *, read=None, producer=None, now=None):
+    """Return the Turn that links the Snapshots received to the items produced, and its digest.
+
+    `read` holds, for each receipt, the digests of the attachments actually read.
+    `now` is when the output was produced, by default the current instant.
+    """
+    read = [()] * len(receipts) if read is None else read
+    if len(read) != len(receipts):
+        raise ValueError("Expected one list of read digests per receipt")
+    # A copy: the source adds identity to the items it saves, and the Turn must not change.
+    output = deepcopy(list(output))
+    if any(key in item for item in output for key in _ASSIGNED):
+        raise ValueError("An output item has no reference, version or availableAt")
+    produced_at = now or current_instant()
+    # The same rule as every other instant: seconds and a timezone.
+    instant(produced_at)
+    record = {
+        "version": VERSION,
+        "input": [_received(receipt, digests) for receipt, digests in zip(receipts, read)],
+        "output": output,
+        "producer": producer,
+        "producedAt": produced_at,
+    }
+    record = {key: value for key, value in record.items() if value is not None}
+    return record, turn_digest(json.dumps(record))
+
+
+def _received(receipt, digests):
+    entry = {key: receipt[key] for key in ("snapshotDigest", "bytesDigest") if key in receipt}
+    if "snapshotDigest" not in entry:
+        raise ValueError("A receipt names its snapshot by digest")
+    if digests:
+        # A set in a fixed order: reading the same files gives the same Turn digest.
+        entry["attachments"] = sorted(set(digests))
+    return entry

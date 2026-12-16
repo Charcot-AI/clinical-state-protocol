@@ -103,3 +103,52 @@ The [FHIR profile](../src/csp/fhir.py) sets `Snapshot.profile` to `http://hl7.or
 The profile lifts each [FHIR Attachment](https://hl7.org/fhir/R5/datatypes.html#Attachment) with inline `data` out of `DocumentReference.content[].attachment` and `DiagnosticReport.presentedForm[]`. The item gets one descriptor per file: `mediaType` from `contentType`, or `application/octet-stream` when it is absent, `size` as the number of decoded bytes, and `digest` as their SHA-256. The `content` keeps the rest of the Attachment and drops `data`. An Attachment that only points to a `url` stays in `content` and gets no descriptor. A projection that leaves the element out leaves its files out. The profile's sources serve any file they hold by its digest; the read decides whether the caller gets it.
 
 The profile's sources apply SMART scopes, security labels, and the requested projection before the core sees an item. A source that holds projections refuses an `id` or `version` it does not hold, so the Receipt names the rule that was applied.
+
+## The Turn links what was received to what was produced
+
+[Turn schema](../schemas/turn.schema.json)
+
+A **Turn** records one step of an agent: the Snapshots it received, the attachments it read, and the items it produced. The protocol does not store it. The caller keeps it, and the source saves the output.
+
+| Field | Required? | Meaning |
+| --- | --- | --- |
+| `version` | No | The literal `"0.2.0"`. |
+| `input` | Yes | One entry per Snapshot received. The array can be empty. |
+| `input[].snapshotDigest` | Yes | The `snapshotDigest` of the Receipt of that Snapshot. |
+| `input[].bytesDigest` | No | The `bytesDigest` of that Receipt, when it has one. |
+| `input[].attachments` | No | Digests of the attachments actually read, with no repeats. A listed attachment that was not read is absent. |
+| `output` | Yes | Items produced and not yet saved. The array can be empty. |
+| `output[].type`, `output[].subject`, `output[].context`, `output[].validTime`, `output[].content`, `output[].attachments` | No | The same members as a Snapshot item. |
+| `output[].reference`, `output[].version`, `output[].availableAt` | Rejected | The source assigns them when it saves the item. |
+| `producer` | No | Who or what produced the output, as any JSON value. |
+| `producedAt` | Yes | Date-time at which the output was produced. |
+
+The Turn, its input entries, and its output items accept extra fields. The **Turn digest** is the SHA-256 of the whole Turn under `csp-jcs-v1`, so it covers them. Supply the original JSON to preserve number spellings, as for a Snapshot.
+
+`csp.turn(receipts, output, *, read=None, producer=None, now=None)` returns the Turn and its digest. `read` holds one list of attachment digests per Receipt and is written sorted and without repeats, so the same reads give the same digest. `now` sets `producedAt` and defaults to the current instant. The function writes nothing.
+
+The digests show that content is the same. They do not show that a model used it. The [Turn cases](../conformance/turns.json) list valid Turns with their digests and invalid Turns; the [second implementation](../conformance/second/turn.py) computes the same digests without the package.
+
+### The FHIR R5 profile exports a Turn as a Provenance
+
+After the source saves the output, `csp.fhir.to_provenance(turn, targets)` returns an R5 `Provenance` whose `target` lists the references the source assigned. `csp.fhir.label(resource)` adds the `AIAST` security label to a resource before it is saved. Neither function writes to a server.
+
+| Provenance element | Source |
+| --- | --- |
+| `target` | The references of the saved output. |
+| `occurredDateTime` | `producedAt` |
+| `authorization[].concept` | The `AIAST` code of `v3-ObservationValue`. |
+| `agent[].who` | A contained `Device` typed `Artificial-Intelligence`, with `producer.model.id` as its name and `producer.model.version` as its version when they are present. |
+| `agent[].type`, `agent[].role` | `author`; `Artificial-Intelligence` |
+| `entity[]` | One entry with role `source` per Snapshot and per attachment read. `what.identifier.value` is the digest and `what.identifier.type.text` is `snapshotDigest` or `attachmentDigest`. |
+
+The design follows the HL7 [AI Transparency on FHIR](https://hl7.org/fhir/uv/aitransparency/) guide, which is written for FHIR R4. This export is R5 and does not claim conformance to that guide. R5 differs in these places:
+
+| HL7 guide (R4) | This export (R5) |
+| --- | --- |
+| `Provenance.reason` carries `AIAST`. | R5 has no `reason`; `Provenance.authorization` carries it. |
+| `Provenance.recorded` is required. | R5 makes it optional. The export omits it, and the source may set it when it stores the Provenance. |
+| `Device.deviceName` and a single `Device.type`. | `Device.name` and a list in `Device.type`. |
+| `entity.role` is `source` or `derivation`. | R5 has no `derivation`; every entry is `source`. |
+| `entity.what` references a FHIR resource. | A Snapshot and a file are not FHIR resources, so `entity.what` holds an identifier with the digest. |
+| The profile URL is set in `meta.profile`. | No profile URL is set. |
