@@ -483,6 +483,17 @@ def test_profile_describes_each_file_and_keeps_its_bytes_out_of_the_item(filed):
     assert "data" in filed["DiagnosticReport/chest-ct-report", "2"]["presentedForm"][0]
 
 
+def test_file_encoded_across_lines_is_described_like_any_other(filed):
+    report = filed["DiagnosticReport/chest-ct-report", "2"]
+    encoded = report["presentedForm"][0]["data"]
+    report["presentedForm"][0]["data"] = f"{encoded[:8]}\r\n{encoded[8:]}\n"
+
+    item = to_item(report)
+
+    assert item["attachments"][0]["digest"] == digest(FINAL)
+    assert "data" not in item["content"]["presentedForm"][0]
+
+
 def test_file_held_elsewhere_is_not_described(filed):
     report = filed["DiagnosticReport/chest-ct-report", "2"]
     report["presentedForm"] = [{"contentType": "application/pdf", "url": "Binary/final-report"}]

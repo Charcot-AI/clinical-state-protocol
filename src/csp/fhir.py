@@ -79,9 +79,10 @@ def _lift(resource):
         # A document wraps each Attachment in a `content` entry; a report lists them directly.
         holder = entry.get("attachment") if field == "content" else entry
         try:
-            data = b64decode(holder["data"], validate=True)
+            # FHIR allows whitespace inside base64Binary, such as line breaks.
+            data = b64decode("".join(holder["data"].split()), validate=True)
         # Without inline bytes there is nothing to hash, so the entry stays as it is.
-        except (KeyError, TypeError, ValueError):
+        except (AttributeError, KeyError, TypeError, ValueError):
             entries.append(entry)
             continue
         digest = sha256(data).hexdigest()
