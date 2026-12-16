@@ -109,8 +109,17 @@ def test_source_without_a_coverage_cut_is_refused():
         {"version": "0.1.0"},
         {"asOf": "2025-12-01"},
         {"purposeOfUse": {"system": "https://example.test/purposes", "code": "billing"}},
+        {"purpose": {"system": "https://example.test/purposes", "code": "billing"}},
+        {"purpose": ""},
     ],
-    ids=["misspelled-filter", "other-version", "cutoff-without-time", "purpose-as-a-coding"],
+    ids=[
+        "misspelled-filter",
+        "other-version",
+        "cutoff-without-time",
+        "former-purpose-member",
+        "purpose-as-an-object",
+        "empty-purpose",
+    ],
 )
 def test_invalid_request_is_an_error_and_not_a_refusal(request_data):
     with pytest.raises(ValueError) as error:

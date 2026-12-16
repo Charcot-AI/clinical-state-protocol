@@ -120,6 +120,9 @@ def at_cutoff(request, now=None):
         raise ValueError("Unknown request member")
     if request.get("version", VERSION) != VERSION:
         raise ValueError("Unsupported protocol version")
+    # The source compares the purpose, so it must get a string it can compare.
+    if "purpose" in request and not (isinstance(request["purpose"], str) and request["purpose"]):
+        raise ValueError("Expected a nonempty purpose")
     return {"asOf": now or current_instant(), **request}
 
 
