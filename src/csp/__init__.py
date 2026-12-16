@@ -3,9 +3,9 @@
 import json
 
 from csp.core import HistoryUnavailable, at_cutoff, select
-from csp.receipt import build_receipt
+from csp.receipt import build_receipt, turn
 
-__all__ = ["HistoryUnavailable", "query"]
+__all__ = ["HistoryUnavailable", "query", "turn"]
 
 _DECLARED = ("coverage", "policy", "projection")
 
