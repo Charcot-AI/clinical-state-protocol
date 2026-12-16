@@ -620,10 +620,11 @@ def test_request_without_subject_is_refused_when_the_lines_share_nothing(first, 
     [
         {"types": []},
         {"types": "note"},
+        {"types": ["note", "note"]},
         {"window": {"start": EARLY}},
         {"window": window(1, 3) | {"end": "x"}},
     ],
-    ids=["no-type", "types-not-a-list", "window-without-end", "end-not-a-time"],
+    ids=["no-type", "types-not-a-list", "type-twice", "window-without-end", "end-not-a-time"],
 )
 def test_coverage_line_with_an_unusable_limit_is_refused(tmp_path, limit):
     source = csp.Source(clock=lambda: NOON)

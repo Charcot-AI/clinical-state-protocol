@@ -42,7 +42,7 @@ A cohort rarely ends at one instant for everyone. Each line of the optional `cov
 | --- | --- | --- |
 | `subject` | Yes | The subject the line describes. Two lines for one subject are refused. |
 | `cut` | Yes | Date-time through which the history of that subject is complete. |
-| `types`, `window` | No | Limits of the coverage, as in the contract. |
+| `types`, `window` | No | Limits of the coverage, as in the contract. `types` names each type once. |
 
 ~~~json
 {"subject": "patients/a", "cut": "2026-01-03T00:00:00Z"}

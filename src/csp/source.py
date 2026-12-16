@@ -97,6 +97,8 @@ class Source:
             types = declaration.get("types", [""])
             if not isinstance(types, list) or not types:
                 raise ValueError("A coverage line that limits types names at least one")
+            if any(types.count(kind) > 1 for kind in types):
+                raise ValueError("A coverage line names each type once")
             window = declaration.get("window", {"start": cut, "end": cut})
             bounds = window if isinstance(window, dict) else {}
             instant(bounds.get("start"))
