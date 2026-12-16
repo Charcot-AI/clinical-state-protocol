@@ -26,8 +26,8 @@ case.add(
     "results/potassium",
     content={"value": 6.1, "unit": "mmol/L"},
     valid_time="2026-01-01T09:00:00Z",  # when the blood was drawn
-    available_at="2026-01-01T11:00:00Z",
-)  # when the lab released it
+    available_at="2026-01-01T11:00:00Z",  # when the lab released it
+)
 
 snapshot, receipt = csp.query({"asOf": "2026-01-01T10:00:00Z"}, case)
 print([item["reference"] for item in snapshot["items"]])
