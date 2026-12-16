@@ -42,6 +42,16 @@ async def _session(server):
         tasks.cancel_scope.cancel()
 
 
+def list_tools(server):
+    """List the tools a client sees."""
+
+    async def run():
+        async with _session(server) as session:
+            return (await session.list_tools()).tools
+
+    return anyio.run(run)
+
+
 def call_tool(open_source, request, *, access_token=None, now=None):
     """Call the tool in memory as the bearer of a token and return its result."""
     server = create_mcp_server(open_source, resource_server_url=RESOURCE_SERVER_URL, now=now)

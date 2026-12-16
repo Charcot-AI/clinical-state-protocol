@@ -1,0 +1,378 @@
+import json
+from copy import deepcopy
+from pathlib import Path
+
+import httpx
+import pytest
+
+from csp import HistoryUnavailable, query
+from csp.fhir import Records, Server
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = "https://fhir.example.test/fhir"
+SOURCE = "Synthetic FHIR Server"
+CUT = "2026-01-04T00:00:00Z"
+PURPOSE = {"system": "http://terminology.hl7.org/CodeSystem/v3-ActReason", "code": "TREAT"}
+REQUEST = {"asOf": "2026-01-03T10:00:00Z", "subject": "Patient/example", "purposeOfUse": PURPOSE}
+COVERAGE = {"source": SOURCE, "cut": CUT, "subject": "Patient/example"}
+
+
+def resources(name):
+    corpus = json.loads((ROOT / f"conformance/cases/{name}.json").read_text(encoding="utf-8"))
+    return {
+        (item["reference"], item["version"]): deepcopy(item["content"])
+        for item in corpus["history"]
+    }
+
+
+@pytest.fixture
+def imaging():
+    return resources("imaging")
+
+
+@pytest.fixture
+def result():
+    return resources("lab")["Observation/lab-result", "1"]
+
+
+def references(snapshot):
+    return [item["reference"] for item in snapshot["items"]]
+
+
+def capability(*kinds, fhir_version="5.0.0", versioning="versioned-update", history=True):
+    return {
+        "resourceType": "CapabilityStatement",
+        "fhirVersion": fhir_version,
+        "software": {"name": SOURCE},
+        "rest": [
+            {
+                "mode": "server",
+                "resource": [
+                    {
+                        "type": kind,
+                        "versioning": versioning,
+                        "interaction": [{"code": "history-type" if history else "read"}],
+                    }
+                    for kind in kinds
+                ],
+            }
+        ],
+    }
+
+
+def bundle(*versions, cut=CUT, total=None, next_url=None):
+    page = {
+        "resourceType": "Bundle",
+        "type": "history",
+        "total": len(versions) if total is None else total,
+        "entry": [{"resource": version} for version in versions],
+    }
+    if cut is not None:
+        page["timestamp"] = cut
+    if next_url is not None:
+        page["link"] = [{"relation": "next", "url": next_url}]
+    return page
+
+
+@pytest.fixture
+def server():
+    """Build a server source that replays recorded responses in order."""
+    clients = []
+
+    def make(*responses, headers=None, coverage=COVERAGE, scopes=("patient/*.rs",)):
+        def respond(request):
+            assert request.method == "GET"
+            assert remaining, "Unexpected request"
+            url, response, tag = remaining.pop(0)
+            assert str(request.url) == BASE + url
+            assert request.headers.get("If-None-Match") == tag
+            if isinstance(response, httpx.Response):
+                return response
+            return httpx.Response(200, json=response)
+
+        remaining = list(responses)
+        client = httpx.Client(transport=httpx.MockTransport(respond))
+        clients.append((client, remaining))
+        return Server(
+            BASE, coverage, client=client, page_size=2, headers=headers, scopes=list(scopes)
+        )
+
+    yield make
+    for client, remaining in clients:
+        client.close()
+        assert not remaining, "Not all recorded responses were used"
+
+
+def observations(request=REQUEST):
+    return {**request, "types": ["Observation"]}
+
+
+def one_page(kind, *versions):
+    return [
+        (f"/{kind}/_history?_count=2", bundle(*versions), None),
+        (f"/{kind}/_history?_count=1", bundle(*versions[:1], total=len(versions)), None),
+    ]
+
+
+def test_context_selects_the_document_of_that_encounter(imaging):
+    request = {**REQUEST, "context": "Encounter/emergency-visit", "types": ["DocumentReference"]}
+    source = Records(list(imaging.values()), COVERAGE, scopes=["patient/*.rs"])
+
+    snapshot, receipt = query(request, source)
+
+    assert references(snapshot) == [
+        "DocumentReference/discharge-summary",
+        "DocumentReference/chest-ct-report-document",
+    ]
+    assert snapshot["profile"] == "http://hl7.org/fhir/R5"
+    assert receipt["coverage"] == COVERAGE
+
+
+def test_document_without_a_period_is_placed_by_its_date(imaging):
+    summary = imaging["DocumentReference/discharge-summary", "1"]
+    assert "period" not in summary
+    window = {"start": summary["date"], "end": "2026-01-01T17:00:00Z"}
+
+    snapshot, _ = query(
+        {**REQUEST, "validTime": window}, Records([summary], COVERAGE, scopes=["patient/*.rs"])
+    )
+
+    assert references(snapshot) == ["DocumentReference/discharge-summary"]
+
+
+def test_server_answers_a_clinical_window_over_studies_and_documents(imaging, server):
+    study = imaging["ImagingStudy/chest-ct", "1"]
+    documents = [
+        imaging["DocumentReference/chest-ct-report-document", "1"],
+        imaging["DocumentReference/discharge-summary", "1"],
+    ]
+    request = {
+        **REQUEST,
+        "types": ["ImagingStudy", "DocumentReference"],
+        "validTime": {"start": "2026-01-01T09:00:00Z", "end": "2026-01-01T16:00:00Z"},
+    }
+    study_pages, document_pages = (
+        one_page("ImagingStudy", study),
+        one_page("DocumentReference", *documents),
+    )
+    source = server(
+        ("/metadata", capability("ImagingStudy", "DocumentReference"), None),
+        study_pages[0],
+        document_pages[0],
+        study_pages[1],
+        document_pages[1],
+    )
+
+    snapshot, _ = query(request, source)
+
+    # The discharge summary is dated at the end of the window, which is excluded.
+    assert references(snapshot) == [
+        "ImagingStudy/chest-ct",
+        "DocumentReference/chest-ct-report-document",
+    ]
+
+
+def test_server_reads_every_page_of_a_stable_history(result, server):
+    amended = {
+        **deepcopy(result),
+        "status": "amended",
+        "meta": {"lastUpdated": "2026-01-01T11:30:00Z", "versionId": "2"},
+    }
+    tag = 'W/"2"'
+    first = httpx.Response(
+        200,
+        json=bundle(amended, total=2, next_url=BASE + "?_getpages=synthetic"),
+        headers={"ETag": tag},
+    )
+    source = server(
+        ("/metadata", capability("Observation"), None),
+        ("/Observation/_history?_count=2", first, None),
+        ("?_getpages=synthetic", bundle(result, total=2), None),
+        ("/Observation/_history?_count=1", httpx.Response(304), tag),
+    )
+
+    snapshot, receipt = query(observations(), source)
+
+    assert [(item["version"], item["content"]["status"]) for item in snapshot["items"]] == [
+        ("2", "amended")
+    ]
+    assert receipt["coverage"]["source"] == SOURCE
+
+
+def test_server_cut_limits_the_declared_coverage(result, server):
+    early = "2026-01-02T00:00:00Z"
+    pages = [
+        ("/metadata", capability("Observation"), None),
+        ("/Observation/_history?_count=2", bundle(result, cut=early), None),
+        ("/Observation/_history?_count=1", bundle(result), None),
+    ]
+
+    _, receipt = query(observations({**REQUEST, "asOf": early}), server(*pages))
+    assert receipt["coverage"]["cut"] == early
+    with pytest.raises(HistoryUnavailable):
+        query(observations(), server(*pages))
+
+
+def test_server_takes_the_cut_of_an_empty_history_from_the_http_date(server):
+    empty = httpx.Response(
+        200, json=bundle(cut=None), headers={"Date": "Sun, 04 Jan 2026 00:00:00 GMT"}
+    )
+    source = server(
+        ("/metadata", capability("Observation"), None),
+        ("/Observation/_history?_count=2", empty, None),
+        ("/Observation/_history?_count=1", bundle(), None),
+    )
+
+    assert query(observations(), source)[0]["items"] == []
+
+
+@pytest.mark.parametrize(
+    "request_data,coverage",
+    [
+        (REQUEST, COVERAGE),
+        (observations(), None),
+        (observations(), {**COVERAGE, "subject": "Patient/other"}),
+        (observations(), {**COVERAGE, "cut": "2026-01-01T10:00:00Z"}),
+        (observations(), {**COVERAGE, "types": ["ServiceRequest"]}),
+    ],
+    ids=["no-types", "no-coverage", "other-subject", "early-cut", "other-types"],
+)
+def test_server_refuses_before_any_http_call(server, request_data, coverage):
+    with pytest.raises(HistoryUnavailable):
+        query(request_data, server(coverage=coverage))
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [{"fhir_version": "4.0.1"}, {"versioning": "no-version"}, {"history": False}],
+)
+def test_server_refuses_a_source_without_versioned_r5_history(server, settings):
+    source = server(("/metadata", capability("Observation", **settings), None))
+
+    with pytest.raises(HistoryUnavailable):
+        query(observations(), source)
+
+
+def test_server_refuses_a_source_other_than_the_declared_one(server):
+    source = server(
+        ("/metadata", capability("Observation"), None),
+        coverage={**COVERAGE, "source": "Another server"},
+    )
+
+    with pytest.raises(HistoryUnavailable, match="does not match"):
+        query(observations(), source)
+
+
+@pytest.mark.parametrize("change", ["head", "total", "etag"])
+def test_server_refuses_a_history_that_changed_while_paging(result, server, change):
+    current = deepcopy(result)
+    if change == "head":
+        current["meta"]["lastUpdated"] = "2026-01-01T11:30:00Z"
+    tag = 'W/"initial"'
+    source = server(
+        ("/metadata", capability("Observation"), None),
+        (
+            "/Observation/_history?_count=2",
+            httpx.Response(200, json=bundle(result), headers={"ETag": tag}),
+            None,
+        ),
+        (
+            "/Observation/_history?_count=1",
+            httpx.Response(
+                200,
+                json=bundle(current, total=2 if change == "total" else 1),
+                headers={"ETag": 'W/"changed"' if change == "etag" else tag},
+            ),
+            tag,
+        ),
+    )
+
+    with pytest.raises(HistoryUnavailable, match="changed during pagination"):
+        query(observations(), source)
+
+
+@pytest.mark.parametrize(
+    "change,message",
+    [
+        ("total", "count changed"),
+        ("loop", "repeated a history page"),
+        ("origin", "invalid history page link"),
+    ],
+)
+def test_server_refuses_inconsistent_pagination(result, server, change, message):
+    path = "/Observation/_history?_count=2"
+    link = {
+        "total": BASE + "?_getpages=synthetic",
+        "loop": BASE + path,
+        "origin": "https://other.example.test/fhir?_getpages=synthetic",
+    }[change]
+    responses = [
+        ("/metadata", capability("Observation"), None),
+        (path, bundle(result, total=2, next_url=link), None),
+    ]
+    if change == "total":
+        responses.append(("?_getpages=synthetic", bundle(result), None))
+
+    with pytest.raises(HistoryUnavailable, match=message):
+        query(observations(), server(*responses))
+
+
+@pytest.mark.parametrize(
+    "version,total,message",
+    [("2", 1, "missing or repeated versions"), ("1", 2, "count does not match")],
+)
+def test_server_refuses_a_truncated_history(result, server, version, total, message):
+    result["meta"]["versionId"] = version
+    source = server(
+        ("/metadata", capability("Observation"), None),
+        ("/Observation/_history?_count=2", bundle(result, total=total), None),
+    )
+
+    with pytest.raises(HistoryUnavailable, match=message):
+        query(observations(), source)
+
+
+def test_server_refuses_a_history_without_a_server_cut(result, server):
+    source = server(
+        ("/metadata", capability("Observation"), None),
+        ("/Observation/_history?_count=2", bundle(result, cut=None), None),
+    )
+
+    with pytest.raises(HistoryUnavailable):
+        query(observations(), source)
+
+
+def test_server_withdraws_a_deleted_version_only_at_a_recorded_instant(result, server):
+    deleted_at = "2026-01-01T11:15:00Z"
+    deletion = {
+        "request": {"method": "DELETE", "url": "Observation/lab-result/_history/2"},
+        "response": {"lastModified": deleted_at},
+    }
+    history = bundle(result, total=2)
+    history["entry"].insert(0, deletion)
+    pages = (
+        ("/metadata", capability("Observation"), None),
+        ("/Observation/_history?_count=2", history, None),
+        ("/Observation/_history?_count=1", {**history, "entry": [deletion]}, None),
+    )
+
+    assert query(observations({**REQUEST, "asOf": deleted_at}), server(*pages))[0]["items"] == []
+    del deletion["response"]["lastModified"]
+    with pytest.raises(HistoryUnavailable):
+        query(observations(), server(*pages[:2]))
+
+
+def test_server_credentials_stay_out_of_errors_and_logs(server, caplog):
+    secret = "synthetic-fhir-token"
+    source = server(
+        ("/metadata", httpx.Response(403, text=f"Authorization: Bearer {secret}"), None),
+        headers={"Authorization": f"Bearer {secret}"},
+    )
+    caplog.set_level("DEBUG")
+
+    with pytest.raises(HistoryUnavailable) as refusal:
+        query(observations(), source)
+
+    for output in (str(refusal.value), caplog.text):
+        assert secret not in output
+        assert "authorization" not in output.lower()

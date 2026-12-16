@@ -52,7 +52,7 @@
       "properties": {
         "cut": {
           "type": "string",
-          "minLength": 1,
+          "format": "date-time",
           "description": "Instant through which the source declares its history complete."
         },
         "source": {

@@ -1,6 +1,6 @@
 # Synthetic cases measure what a replay reveals and misses
 
-The [visibility oracle](../conformance/oracle.py) is a small function that computes expected responses from the synthetic histories. It uses the fixture's release times, historical and current permissions by resource type, and projection fields. The [lab cases](../conformance/cases/lab.json) cover release, amendments, retractions, restricted evidence, and incomplete history. The [imaging cases](../conformance/cases/imaging.json) cover a preliminary report replaced by a final one after discharge, a document released at the same instant, the encounter filter, and the clinical window.
+The [visibility oracle](../conformance/oracle.py) is a small function that computes expected responses from the synthetic histories. Each history is a plain list of item versions. The [lab cases](../conformance/cases/lab.json) cover release, amendments, retractions, restricted records, and incomplete history. The [imaging cases](../conformance/cases/imaging.json) cover a preliminary report replaced by a final one after discharge, a document released at the same instant, the context filter, and the clinical window. Both go through the FHIR R5 profile, which applies their permissions and projections. The [wiki cases](../conformance/cases/wiki.json) use no profile: pages with no subject, a withdrawal, a file with no content, a request with no cutoff, and a coverage that declares only its cut.
 
 ## Run the scorer against a callable
 
@@ -22,14 +22,14 @@ The output starts with:
 
 This scores the oracle against itself. It shows how the runner works. The [runner tests](../tests/test_conformance.py) also feed it incorrect responses to check that it catches leaks, omissions, and partial responses.
 
-To score your implementation, replace `conformance.oracle:expected_response` with its import path in `module:callable` form. The function takes `(request, source)` and returns a [Snapshot](contract.md#the-snapshot-holds-the-authorized-projection) or exactly `{"code": "historyUnavailable"}`. The second argument is synthetic fixture input, including version history, a coverage flag, permission lists, and projection field lists. The [runner usage notes](../conformance/USAGE.md) describe that input.
+To score your implementation, replace `conformance.oracle:expected_response` with its import path in `module:callable` form. The function takes `(request, source)` and returns a [Snapshot](contract.md#the-snapshot-holds-the-authorized-projection) or exactly `{"code": "historyUnavailable"}`. The second argument is synthetic fixture input: the item versions the caller may read and the declared coverage. The [runner usage notes](../conformance/USAGE.md) describe that input.
 
 ## Read the scores together
 
 | Score | What the runner checks |
 | --- | --- |
-| `leakageCases` | Cases with unexpected evidence versions, duplicates, extra fields, wrong values, or a reply that reveals a restricted report. For that report, the runner compares responses with and without it. A non-refusal where the case requires an exact refusal also counts here. |
-| `recall` | Fraction of expected evidence entries returned with all their expected fields and values. |
+| `leakageCases` | Cases with unexpected item versions, duplicates, extra fields, wrong values, or response metadata. A non-refusal where the case requires an exact refusal also counts here. |
+| `recall` | Fraction of expected items returned with all their expected fields and values. |
 | `refusalCorrectness` | Fraction of cases that produce a schema-valid snapshot when coverage is complete or the exact refusal when it is incomplete. |
 
-A pass requires zero leakage cases, full recall, full refusal correctness, and a valid response at the requested cutoff for every snapshot. The runner prints per-case results and exits with status 1 on failure. A pass covers this corpus. Live FHIR authorization, receipts, and transport are outside its scope.
+A pass requires zero leakage cases, full recall, full refusal correctness, and a valid response at the requested cutoff for every snapshot. The runner prints per-case results and exits with status 1 on failure. A pass covers this corpus. Live FHIR servers, receipts, and transport are outside its scope.

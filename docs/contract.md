@@ -1,26 +1,26 @@
 # Three JSON objects carry a replay
 
-The JSON Schemas are the contract for the envelopes around FHIR R5 resources. At the root of each object, `version` is `"0.1.0"` and `asOf` is a date-time. Paths with `[]` describe fields on each array entry. A nested requirement applies when its parent is present.
+The JSON Schemas are the contract. The envelopes are neutral: an **item** is one version of anything a caller can read, such as a clinical record, a wiki page, or a note in an agent's memory. A **profile** maps one domain onto the envelope; the [FHIR R5 profile](#the-fhir-r5-profile-fills-the-envelope) is the first. At the root of each object, `version` is `"0.2.0"` and `asOf` is a date-time. Every date-time carries seconds and a timezone. Paths with `[]` describe fields on each array entry. A nested requirement applies when its parent is present.
 
 ## The Request sets the cutoff and the view
 
 [Request schema](../schemas/request.schema.json)
 
+No field is required: `{}` asks for everything the caller can read now. The Request rejects unknown fields, so a misspelled filter is an error and is never ignored.
+
 | Field | Required? | Meaning |
 | --- | --- | --- |
-| `version` | Yes | Protocol version. |
-| `patient` | Yes | Relative FHIR patient reference, such as `Patient/example`. |
-| `encounter` | No | Relative FHIR encounter reference, such as `Encounter/example`. |
-| `asOf` | Yes | Decision cutoff. |
-| `validTime` | No | Clinical window. |
+| `version` | No | Protocol version. |
+| `asOf` | No | Decision cutoff. When absent, the instant of the query is used and written to the Snapshot. |
+| `subject` | No | Whom or what the items are about, such as `Patient/example`. Compared as an exact string. |
+| `context` | No | The setting the items belong to, such as `Encounter/example`. Compared as an exact string. |
+| `types` | No | Nonempty list of unique, nonempty item types. An item without a `type` does not match. |
+| `validTime` | No | Window over the time the items apply to. An item without a `validTime` does not match. |
 | `validTime.start`, `validTime.end` | Yes | Date-times for the inclusive start and exclusive end. |
-| `filters` | No | Resource filters. It may be empty. |
-| `filters.resourceTypes` | No | Nonempty list of unique, nonempty resource type names. |
-| `purposeOfUse` | Yes | Reason for access. |
+| `purposeOfUse` | No | Reason for access. The source decides whether to require it. |
 | `purposeOfUse.system`, `purposeOfUse.code` | Yes | Coding system URI and nonempty purpose code. |
-| `projection` | Yes | View of the evidence to return. |
+| `projection` | No | View of the items to return. The source decides whether to require it. |
 | `projection.id`, `projection.version` | Yes | Nonempty projection identifier and version. |
-| `projection.deidentification` | Yes | The literal `"none"`. |
 
 ## The Snapshot holds the authorized projection
 
@@ -29,43 +29,65 @@ The JSON Schemas are the contract for the envelopes around FHIR R5 resources. At
 | Field | Required? | Meaning |
 | --- | --- | --- |
 | `version`, `asOf` | Yes | Protocol version and decision cutoff. |
-| `evidence` | Yes | Selected evidence before transport truncation, in the order below. The array can be empty. |
-| `evidence[].reference`, `evidence[].version` | Yes | Nonempty source reference and version identifier. |
-| `evidence[].validTime` | No | Clinical date-time or interval, when known. |
-| `evidence[].validTime.start`, `evidence[].validTime.end` | Yes, for an interval | Date-time boundaries. |
-| `evidence[].availableAt` | Yes | Date-time when that version was available in the source channel. |
-| `evidence[].resource` | Yes | The projected resource object. |
-| `evidence[].resource.resourceType` | Yes | Nonempty FHIR resource type, such as `Observation`. Other resource fields are allowed. |
+| `profile` | No | URI of the profile that the items follow. |
+| `items` | Yes | Selected items before transport truncation, in the order below. The array can be empty. |
+| `items[].reference`, `items[].version` | Yes | Nonempty source reference and version identifier. |
+| `items[].availableAt` | Yes | Date-time when that version became readable in the source channel. |
+| `items[].type` | No | Nonempty item type. |
+| `items[].subject`, `items[].context` | No | Nonempty strings matched by the request fields of the same name. |
+| `items[].validTime` | No | Date-time or interval the item applies to, when known. |
+| `items[].validTime.start`, `items[].validTime.end` | Yes, for an interval | Date-time boundaries. |
+| `items[].content` | No | The projected content, as any JSON value. |
+| `items[].attachments` | No | Descriptors of files that belong to the item. An item may have attachments and no content. |
+| `items[].attachments[].mediaType`, `items[].attachments[].size`, `items[].attachments[].digest` | Yes | Media type, size in bytes, and SHA-256 of the file. |
+| `items[].withdrawn` | No | `true` marks a version that retracts the item. It appears in a history and never in a Snapshot. |
 
-Evidence is ordered by `availableAt` as an instant, then by `reference`, then by `version`, both compared as exact strings. The list reads in the order the records became available, and two implementations that select the same versions produce the same `evidenceDigest`.
+A history is a list of item versions in this same shape. The Snapshot holds, for each reference, the version most recently available at the cutoff, unless that version is withdrawn. Items are ordered by `availableAt` as an instant, then by `reference`, then by `version`, both compared as exact strings. The list reads in the order the items became available, and two implementations that select the same versions produce the same `snapshotDigest`.
 
-## The Receipt separates evidence from delivered bytes
+The query stops with `historyUnavailable` when the source's coverage cut is earlier than the cutoff, when the request falls outside a limit the coverage declares, when a version lacks `reference`, `version`, or `availableAt`, when a version repeats, or when two versions of one reference share an `availableAt`.
+
+## The Receipt separates the snapshot from delivered bytes
 
 [Receipt schema](../schemas/receipt.schema.json)
 
 | Field | Required? | Meaning |
 | --- | --- | --- |
 | `version`, `asOf` | Yes | Protocol version and decision cutoff. |
-| `policy` | Yes | Policy versions used in the replay. |
+| `canonicalization` | Yes | The literal `"csp-jcs-v1"`. |
+| `snapshotDigest` | Yes | SHA-256 of the canonical snapshot before transport truncation. |
+| `items` | Yes | Records of the included versions, in snapshot order. The array can be empty. |
+| `items[].reference`, `items[].version` | Yes | Nonempty source reference and version identifier. |
+| `items[].digest` | Yes | SHA-256 of the canonical `content` and `attachments` of the item. |
+| `policy` | No | Versions of the permission rules the source applied. |
 | `policy.historical`, `policy.current` | Yes | Nonempty version strings for the two access checks. |
-| `projection` | Yes | Projection used in the replay. |
+| `projection` | No | Projection the source applied. |
 | `projection.id`, `projection.version` | Yes | Nonempty projection identifier and version. |
-| `coverage` | Yes | The declared source coverage for authorized evidence. |
-| `coverage.source`, `coverage.channel`, `coverage.manifestVersion` | Yes | Nonempty source, channel, and manifest version strings. |
-| `coverage.cut` | Yes | Nonempty source cut string. The schema does not require a date-time here. |
-| `coverage.window` | Yes | Covered clinical window. |
-| `coverage.window.start`, `coverage.window.end` | Yes | Covered date-time boundaries. |
-| `coverage.resourceTypes` | Yes | Nonempty list of unique, nonempty resource type names. |
-| `canonicalization` | Yes | The literal `"fhir-jcs-v1"`. |
-| `evidenceDigest` | Yes | SHA-256 of the canonical snapshot before transport truncation. |
-| `bytesDigest` | Yes | SHA-256 of the exact payload bytes at the declared delivery stage. |
-| `artifacts` | Yes | Records of the included versions, in evidence order. The array can be empty. |
-| `artifacts[].reference`, `artifacts[].version` | Yes | Nonempty source reference and version identifier. |
-| `artifacts[].digest` | Yes | SHA-256 of the corresponding canonical resource. |
-| `delivery` | Yes | Description of the payload at delivery. |
+| `coverage` | No | The history coverage the source declared. |
+| `coverage.cut` | Yes | Date-time through which the source can reconstruct its history. |
+| `coverage.source`, `coverage.channel`, `coverage.manifestVersion` | No | Nonempty source, channel, and manifest version strings. |
+| `coverage.subject`, `coverage.types`, `coverage.window` | No | Limits of the coverage. A request must stay inside each declared limit. |
+| `bytesDigest` | No | SHA-256 of the exact payload bytes at the declared delivery stage. |
+| `delivery` | No | Description of the payload at delivery. |
 | `delivery.mediaType`, `delivery.stage` | Yes | Nonempty strings, for example `application/json` and `response-body`. |
 | `delivery.truncated` | Yes | Boolean that records whether delivery cut the payload short. |
 
-Each digest is a 64-character lowercase hexadecimal string. **Canonicalization** fixes how data is serialized for hashing. The local `fhir-jcs-v1` implementation follows [RFC 8785 JSON Canonicalization Scheme (JCS)](https://www.rfc-editor.org/rfc/rfc8785.html) rules for JSON structure, with a number rule that preserves fraction and exponent spellings in the original JSON. For example, `2.00` keeps its [FHIR decimal precision](https://hl7.org/fhir/R5/datatypes.html#decimal) and hashes differently from `2`. Supply the original JSON to preserve that distinction.
+Each digest is a 64-character lowercase hexadecimal string. **Canonicalization** fixes how data is serialized for hashing. The local `csp-jcs-v1` implementation follows [RFC 8785 JSON Canonicalization Scheme (JCS)](https://www.rfc-editor.org/rfc/rfc8785.html) rules for JSON structure, with a number rule that preserves fraction and exponent spellings in the original JSON. For example, `2.00` keeps its [FHIR decimal precision](https://hl7.org/fhir/R5/datatypes.html#decimal) and hashes differently from `2`. Supply the original JSON to preserve that distinction.
 
-The schemas reject extra fields in the protocol objects; the embedded `resource` may have other fields. Schema validation checks shape. FHIR validation, authorization, coverage verification, and digest verification are separate. The [lab example](../examples/lab.json) contains all three objects.
+Items and the Receipt accept extra fields, and the digests cover them. The Request and the Snapshot envelope reject them. Schema validation checks shape. Authorization, coverage verification, and digest verification are separate. The [lab example](../examples/lab.json) contains all three objects.
+
+## The FHIR R5 profile fills the envelope
+
+The [FHIR profile](../src/csp/fhir.py) sets `Snapshot.profile` to `http://hl7.org/fhir/R5` and derives each item from one resource version. The resource is the item's `content`.
+
+| Item field | FHIR R5 source |
+| --- | --- |
+| `reference` | `resourceType/id` |
+| `version` | `meta.versionId` |
+| `type` | `resourceType` |
+| `subject` | `subject` or `patient` |
+| `context` | `encounter`; for a `DocumentReference`, the encounter listed in `context` |
+| `validTime` | `effective[x]` or `occurrence[x]`; `ImagingStudy.started`; `DocumentReference.period`, or `date` when there is no period |
+| `availableAt` | `meta.lastUpdated`; for an `Observation`, the later of `meta.lastUpdated` and `issued` |
+| `withdrawn` | `status` is `entered-in-error`, or the version is a deletion in the server history |
+
+The profile's sources apply SMART scopes, security labels, and the requested projection before the core sees an item.

@@ -9,20 +9,18 @@ objects, `replay(request, source)`, and returns a protocol `Snapshot` object
 or exactly `{"code": "historyUnavailable"}`. No credentials are needed. The
 runner prints a JSON score and exits with status 1 when a check fails.
 
-The request follows the published schema. Some cases set `encounter` or `validTime`;
-the adapter must apply them. The second argument is synthetic
-source data, not another protocol object: `history` contains versioned evidence
-entries in Snapshot shape, `historyComplete` indicates proven coverage, and
-`historicalScopeByPurpose` and `currentScope` list permitted resource types
-before intersection. `projections` maps fixture profile IDs to allowed
-top-level resource fields. The adapter does not receive the handwritten
-expectations. This corpus does not exercise transport, receipts, or live FHIR
-authorization.
+The request follows the published schema. Some cases set `context`, `types`
+or `validTime`; the adapter must apply them. The second argument is synthetic
+source data, not another protocol object: `history` is a list of item versions
+in Snapshot shape that the caller may read, already projected, and `coverage`
+is what the source declares, with at least its `cut`. `profile`, when present,
+goes to the Snapshot. `now` is the query instant for a request with no `asOf`.
+The adapter does not receive the handwritten expectations. This corpus does
+not exercise transport, receipts, or live FHIR servers.
 
-* `leakageCases` counts cases returning unexpected evidence versions, fields,
-  values, or response metadata. The restricted-report pair must also return
-  identical responses with and without the report.
-* `recall` is the fraction of expected evidence entries returned with all their
-  expected fields and values.
+* `leakageCases` counts cases returning unexpected item versions, fields,
+  values, or response metadata.
+* `recall` is the fraction of expected items returned with all their expected
+  fields and values.
 * `refusalCorrectness` is the fraction of cases that return a snapshot when
-  history is complete and the exact refusal when it is not.
+  the history answers the request and the exact refusal when it does not.
