@@ -1,11 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Six integration examples in `examples/`, each run with `uv run examples/<file>.py`.
-- The package installs with `uv sync` and `pip install`; `PYTHONPATH=src` is no longer needed.
-
-## 0.2.0
+- The package installs with `uv sync` and `pip install`.
 
 - A neutral core, separate from the FHIR R5 profile.
 - Agent input and output: `csp.query`, `csp.read`, `csp.turn`, `csp.Source`, `csp.tree`, and `csp.text`.
