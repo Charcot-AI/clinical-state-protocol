@@ -15,7 +15,7 @@ import os
 
 import csp
 
-MODEL = "openai:gpt-4.1-mini"
+MODEL = "openai:gpt-6.2-sol"
 NOW = "2026-01-01T11:00:00Z"
 
 source = csp.Source()

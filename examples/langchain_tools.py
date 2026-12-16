@@ -17,7 +17,7 @@ from pathlib import Path
 
 import csp
 
-MODEL = "openai:gpt-4.1-mini"
+MODEL = "openai:gpt-6.2-sol"
 NOW = "2026-01-01T11:00:00Z"
 ECG = Path(__file__).parent / "files/ecg.png"
 

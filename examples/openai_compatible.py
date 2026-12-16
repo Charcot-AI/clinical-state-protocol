@@ -18,8 +18,8 @@ from pathlib import Path
 import csp
 
 # Another provider is a different URL, key and model name. For OpenRouter:
-# OPENAI_BASE_URL=https://openrouter.ai/api/v1 OPENAI_MODEL=openai/gpt-4.1-mini
-MODEL = os.environ.get("OPENAI_MODEL", "gpt-4.1-mini")
+# OPENAI_BASE_URL=https://openrouter.ai/api/v1 OPENAI_MODEL=openai/gpt-6.2-sol
+MODEL = os.environ.get("OPENAI_MODEL", "gpt-6.2-sol")
 NOW = "2026-01-01T11:00:00Z"
 ECG = Path(__file__).parent / "files/ecg.png"
 

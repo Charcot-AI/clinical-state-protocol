@@ -17,7 +17,7 @@ from pathlib import Path
 
 import csp
 
-MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-5")
+MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
 SYSTEM = "Answer only from the chart you are given."
 NOW = "2026-01-01T11:00:00Z"
 ECG = Path(__file__).parent / "files/ecg.png"
