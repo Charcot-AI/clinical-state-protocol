@@ -33,3 +33,8 @@ of its `csp-jcs-v1` form. Hash the text as written, because a parser that
 turns `2.00` into `2` changes the digest. Each `invalid` entry holds a Turn
 that the Turn schema rejects. `conformance/second/turn.py` computes the
 digests without the `csp` package.
+
+The Turn cases are not a [dataset](../docs/dataset.md). A sample is a request
+over a history with an expected output; a Turn case has neither a request nor
+a history, half of the cases are Turns that must be rejected, and the digest
+is defined over the text as written, which a JSON Lines reader does not keep.
