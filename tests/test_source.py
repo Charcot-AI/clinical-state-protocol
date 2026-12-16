@@ -48,11 +48,13 @@ def test_return_to_earlier_content_and_a_corrected_time_are_new_versions():
 
 def test_editing_the_object_given_to_add_does_not_rewrite_the_version():
     source = csp.Source()
-    content = {"value": 6.1}
-    source.add("results/potassium", content=content, available_at=NOON)
+    content, period = {"value": 6.1}, {"start": "2026-01-01T09:00:00Z", "end": NOON}
+    source.add("results/potassium", content=content, valid_time=period, available_at=NOON)
     content["value"] = 3.0
+    period["end"] = "2026-01-01T10:00:00Z"
 
-    assert csp.query({"asOf": NOON}, source)[0]["items"][0]["content"] == {"value": 6.1}
+    item = csp.query({"asOf": NOON}, source)[0]["items"][0]
+    assert (item["content"], item["validTime"]["end"]) == ({"value": 6.1}, NOON)
 
 
 def test_reference_alone_is_enough_to_add_and_query():

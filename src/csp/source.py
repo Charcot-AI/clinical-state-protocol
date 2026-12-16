@@ -91,8 +91,7 @@ class Source:
             "validTime": valid_time,
             # Without a declared instant, the version became readable when it was added.
             "availableAt": available_at or self._clock(),
-            # A copy, so a caller that edits its object does not rewrite the version.
-            "content": deepcopy(content) if text is None else text,
+            "content": content if text is None else text,
         }
         instant(item["availableAt"])
         if file is not None:
@@ -101,7 +100,8 @@ class Source:
             media_type = MEDIA_TYPES.guess_type(str(file))[0] or "application/octet-stream"
             item["attachments"] = [{"mediaType": media_type, "size": len(data), "digest": digest}]
             self._files[digest] = data
-        item = present(item)
+        # A copy, so a caller that edits what it passed does not rewrite the version.
+        item = deepcopy(present(item))
         # Without a declared version, the whole item names it: a correction of a time or
         # a return to earlier content is a new version, and the same item twice is one.
         whole = json.dumps(item, sort_keys=True).encode("utf-8")
