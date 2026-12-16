@@ -36,7 +36,7 @@ def instant(value):
 
 
 def current_instant():
-    """Return the present instant as a timestamp."""
+    """Return the current instant, in the form the protocol writes."""
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 

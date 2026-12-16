@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 
 import pytest
@@ -6,7 +5,7 @@ import pytest
 from conformance.oracle import REFUSAL, expected_response
 from conformance.runner import identity, load_cases, load_corpora, run
 from conformance.second.resolver import replay
-from csp import HistoryUnavailable, query
+from csp import HistoryUnavailable, Source, query
 from csp.fhir import to_item
 from tests.mcp_client import call_tool
 
@@ -74,9 +73,10 @@ def test_fhir_profile_derives_the_envelope_of_every_fhir_case():
 
 
 def test_oracle_matches_public_lab_example():
-    example = json.loads((ROOT / "examples/lab.json").read_text(encoding="utf-8"))
-    assert BY_ID["before-release"] == example["beforeRelease"]["snapshot"]
-    assert BY_ID["at-release"] == example["atRelease"]["snapshot"]
+    example = Source(ROOT / "examples/lab")
+    before, released = (query(sample["request"], example)[0] for sample in example.samples)
+    assert BY_ID["before-release"] == before
+    assert BY_ID["at-release"] == released
 
 
 def test_final_report_is_ordered_before_its_document():

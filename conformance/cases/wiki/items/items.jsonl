@@ -1,0 +1,6 @@
+{"reference": "wiki/sepsis-pathway", "version": "1", "type": "page", "availableAt": "2025-11-03T12:00:00Z", "validTime": "2025-11-03T00:00:00Z", "content": {"title": "Sepsis pathway", "body": "Start antibiotics within three hours."}}
+{"reference": "wiki/sepsis-pathway", "version": "2", "type": "page", "availableAt": "2025-12-01T12:00:00Z", "validTime": "2025-12-01T00:00:00Z", "content": {"title": "Sepsis pathway", "body": "Start antibiotics within one hour."}}
+{"reference": "wiki/retired-pathway", "version": "1", "type": "page", "availableAt": "2025-11-10T12:00:00Z", "content": {"title": "Retired pathway"}}
+{"reference": "wiki/retired-pathway", "version": "2", "availableAt": "2025-12-10T12:00:00Z", "withdrawn": true}
+{"reference": "files/ward-map", "version": "1", "availableAt": "2025-11-20T12:00:00Z", "attachments": [{"mediaType": "image/png", "size": 20480, "digest": "3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a"}]}
+{"reference": "memory/handover-note", "version": "1", "type": "note", "context": "shift/2025-12-02-night", "availableAt": "2025-12-02T22:00:00Z", "content": "Bed 4 is waiting for a blood culture."}
