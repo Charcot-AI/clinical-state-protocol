@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Turn",
+  "description": "Links the snapshots an agent received to the items it produced. The digests show that content is the same, not that a model used it.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "0.2.0"
+    },
+    "input": {
+      "description": "One entry per snapshot received.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "snapshotDigest": {
+            "$ref": "#/$defs/digest",
+            "description": "The snapshotDigest of the Receipt of that snapshot."
+          },
+          "bytesDigest": {
+            "$ref": "#/$defs/digest",
+            "description": "The bytesDigest of that Receipt, when it has one."
+          },
+          "attachments": {
+            "description": "Digests of the attachments actually read, as opposed to listed.",
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/digest"
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "snapshotDigest"
+        ]
+      }
+    },
+    "output": {
+      "description": "Items produced and not yet saved.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/outputItem"
+      }
+    },
+    "producer": {
+      "description": "Who or what produced the output. Free-form."
+    },
+    "producedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "input",
+    "output",
+    "producedAt"
+  ],
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "outputItem": {
+      "description": "An item before a source saves it. The source assigns reference, version and availableAt, so they are rejected here.",
+      "type": "object",
+      "properties": {
+        "reference": false,
+        "version": false,
+        "availableAt": false,
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1
+        },
+        "validTime": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "start",
+                "end"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "content": {
+          "description": "Any JSON value. Its meaning belongs to the profile."
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "mediaType": {
+                "type": "string",
+                "minLength": 1
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "digest": {
+                "$ref": "#/$defs/digest"
+              }
+            },
+            "required": [
+              "mediaType",
+              "size",
+              "digest"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

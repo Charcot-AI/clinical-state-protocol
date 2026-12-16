@@ -1,0 +1,523 @@
+{
+  "valid": [
+    {
+      "name": "full",
+      "turn": "{\"version\":\"0.2.0\",\"input\":[{\"snapshotDigest\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"bytesDigest\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"attachments\":[\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"]}],\"output\":[{\"type\":\"DocumentReference\",\"content\":{\"resourceType\":\"DocumentReference\",\"status\":\"current\"},\"attachments\":[{\"mediaType\":\"text/markdown\",\"size\":912,\"digest\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}]}],\"producer\":{\"agent\":{\"id\":\"discharge-agent\",\"version\":\"3\"},\"model\":{\"id\":\"example-model\",\"version\":\"2026-01\"}},\"producedAt\":\"2026-01-01T16:05:00Z\"}",
+      "digest": "a3f0031f38caa18e4cf8c893ccb20551837b72f4d7de6afa33f64f101d92c920"
+    },
+    {
+      "name": "reorderedAndSpaced",
+      "turn": "{\n  \"input\": [\n    {\n      \"attachments\": [\n        \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"\n      ],\n      \"bytesDigest\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\n      \"snapshotDigest\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    }\n  ],\n  \"output\": [\n    {\n      \"attachments\": [\n        {\n          \"digest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\",\n          \"mediaType\": \"text/markdown\",\n          \"size\": 912\n        }\n      ],\n      \"content\": {\n        \"resourceType\": \"DocumentReference\",\n        \"status\": \"current\"\n      },\n      \"type\": \"DocumentReference\"\n    }\n  ],\n  \"producedAt\": \"2026-01-01T16:05:00Z\",\n  \"producer\": {\n    \"agent\": {\n      \"id\": \"discharge-agent\",\n      \"version\": \"3\"\n    },\n    \"model\": {\n      \"id\": \"example-model\",\n      \"version\": \"2026-01\"\n    }\n  },\n  \"version\": \"0.2.0\"\n}",
+      "digest": "a3f0031f38caa18e4cf8c893ccb20551837b72f4d7de6afa33f64f101d92c920"
+    },
+    {
+      "name": "minimal",
+      "turn": "{\"input\": [], \"output\": [], \"producedAt\": \"2026-01-01T16:05:00Z\"}",
+      "digest": "69631048a56d7393dcbb7ea489c6c58641823493e63de0ade796e50d7910365f"
+    },
+    {
+      "name": "noProducer",
+      "turn": "{\"version\": \"0.2.0\", \"input\": [{\"snapshotDigest\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"bytesDigest\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"attachments\": [\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"]}], \"output\": [{\"type\": \"DocumentReference\", \"content\": {\"resourceType\": \"DocumentReference\", \"status\": \"current\"}, \"attachments\": [{\"mediaType\": \"text/markdown\", \"size\": 912, \"digest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}]}], \"producedAt\": \"2026-01-01T16:05:00Z\"}",
+      "digest": "46504c7467917189202b2825ea6934ebb1fe0e00b719c58ec3a113fe95b6ba20"
+    },
+    {
+      "name": "snapshotOnly",
+      "turn": "{\"version\": \"0.2.0\", \"input\": [{\"snapshotDigest\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}], \"output\": [{\"type\": \"DocumentReference\", \"content\": {\"resourceType\": \"DocumentReference\", \"status\": \"current\"}, \"attachments\": [{\"mediaType\": \"text/markdown\", \"size\": 912, \"digest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}]}], \"producer\": {\"agent\": {\"id\": \"discharge-agent\", \"version\": \"3\"}, \"model\": {\"id\": \"example-model\", \"version\": \"2026-01\"}}, \"producedAt\": \"2026-01-01T16:05:00Z\"}",
+      "digest": "0b5d9bd8982fb5e7575cc42fce84adf2e448f2bec7d318830e87c860099e40be"
+    },
+    {
+      "name": "twoSnapshots",
+      "turn": "{\"version\": \"0.2.0\", \"input\": [{\"snapshotDigest\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}, {\"snapshotDigest\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"attachments\": [\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\", \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"]}], \"output\": [{\"type\": \"DocumentReference\", \"content\": {\"resourceType\": \"DocumentReference\", \"status\": \"current\"}, \"attachments\": [{\"mediaType\": \"text/markdown\", \"size\": 912, \"digest\": \"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}]}], \"producer\": {\"agent\": {\"id\": \"discharge-agent\", \"version\": \"3\"}, \"model\": {\"id\": \"example-model\", \"version\": \"2026-01\"}}, \"producedAt\": \"2026-01-01T16:05:00Z\"}",
+      "digest": "0a5ad28d86d8f092c29dbef28c1875c253b71dad5f1d68e09c176322fa5624fc"
+    },
+    {
+      "name": "extraMembers",
+      "turn": "{\"version\": \"0.2.0\", \"input\": [{\"snapshotDigest\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"bytesDigest\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"attachments\": [\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"]}], \"output\": [{\"type\": \"note\", \"content\": \"Stable overnight.\", \"confidence\": \"high\"}], \"producer\": {\"agent\": {\"id\": \"discharge-agent\", \"version\": \"3\"}, \"model\": {\"id\": \"example-model\", \"version\": \"2026-01\"}}, \"producedAt\": \"2026-01-01T16:05:00Z\", \"note\": \"reviewed\"}",
+      "digest": "c7b848cea5681feda464b546057890ac5325e760a9fe241941de2ad85c519ab8"
+    },
+    {
+      "name": "decimalAsWritten",
+      "turn": "{\"input\":[{\"snapshotDigest\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}],\"output\":[{\"type\":\"Observation\",\"content\":{\"value\":2.00}}],\"producedAt\":\"2026-01-01T16:05:00Z\"}",
+      "digest": "819500de0bc0ba1c03b8eccb42bc878087bec3054d68cfd0788cfd95257fd089"
+    },
+    {
+      "name": "decimalShortened",
+      "turn": "{\"input\":[{\"snapshotDigest\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}],\"output\":[{\"type\":\"Observation\",\"content\":{\"value\":2}}],\"producedAt\":\"2026-01-01T16:05:00Z\"}",
+      "digest": "bb004077f821bfd85f5e2e66bb41f129151ef7454761a2617aad4835f802d13e"
+    },
+    {
+      "name": "nonAsciiText",
+      "turn": "{\"version\": \"0.2.0\", \"input\": [{\"snapshotDigest\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"bytesDigest\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"attachments\": [\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"]}], \"output\": [{\"type\": \"note\", \"content\": \"Afebrile — 38°C yesterday; 🙂\"}], \"producer\": \"nurse-agent\", \"producedAt\": \"2026-01-01T16:05:00Z\"}",
+      "digest": "234e58d2770980e057b123bcdf22377b78dc9d4a4b44711e1660c69257e98385"
+    }
+  ],
+  "invalid": [
+    {
+      "name": "missingInput",
+      "turn": {
+        "version": "0.2.0",
+        "output": [
+          {
+            "type": "DocumentReference",
+            "content": {
+              "resourceType": "DocumentReference",
+              "status": "current"
+            },
+            "attachments": [
+              {
+                "mediaType": "text/markdown",
+                "size": 912,
+                "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+              }
+            ]
+          }
+        ],
+        "producer": {
+          "agent": {
+            "id": "discharge-agent",
+            "version": "3"
+          },
+          "model": {
+            "id": "example-model",
+            "version": "2026-01"
+          }
+        },
+        "producedAt": "2026-01-01T16:05:00Z"
+      }
+    },
+    {
+      "name": "missingOutput",
+      "turn": {
+        "version": "0.2.0",
+        "input": [
+          {
+            "snapshotDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bytesDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "attachments": [
+              "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            ]
+          }
+        ],
+        "producer": {
+          "agent": {
+            "id": "discharge-agent",
+            "version": "3"
+          },
+          "model": {
+            "id": "example-model",
+            "version": "2026-01"
+          }
+        },
+        "producedAt": "2026-01-01T16:05:00Z"
+      }
+    },
+    {
+      "name": "missingProducedAt",
+      "turn": {
+        "version": "0.2.0",
+        "input": [
+          {
+            "snapshotDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bytesDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "attachments": [
+              "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            ]
+          }
+        ],
+        "output": [
+          {
+            "type": "DocumentReference",
+            "content": {
+              "resourceType": "DocumentReference",
+              "status": "current"
+            },
+            "attachments": [
+              {
+                "mediaType": "text/markdown",
+                "size": 912,
+                "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+              }
+            ]
+          }
+        ],
+        "producer": {
+          "agent": {
+            "id": "discharge-agent",
+            "version": "3"
+          },
+          "model": {
+            "id": "example-model",
+            "version": "2026-01"
+          }
+        }
+      }
+    },
+    {
+      "name": "producedAtWithoutTimezone",
+      "turn": {
+        "version": "0.2.0",
+        "input": [
+          {
+            "snapshotDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bytesDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "attachments": [
+              "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            ]
+          }
+        ],
+        "output": [
+          {
+            "type": "DocumentReference",
+            "content": {
+              "resourceType": "DocumentReference",
+              "status": "current"
+            },
+            "attachments": [
+              {
+                "mediaType": "text/markdown",
+                "size": 912,
+                "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+              }
+            ]
+          }
+        ],
+        "producer": {
+          "agent": {
+            "id": "discharge-agent",
+            "version": "3"
+          },
+          "model": {
+            "id": "example-model",
+            "version": "2026-01"
+          }
+        },
+        "producedAt": "2026-01-01T16:05:00"
+      }
+    },
+    {
+      "name": "otherVersion",
+      "turn": {
+        "version": "0.1.0",
+        "input": [
+          {
+            "snapshotDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bytesDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "attachments": [
+              "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            ]
+          }
+        ],
+        "output": [
+          {
+            "type": "DocumentReference",
+            "content": {
+              "resourceType": "DocumentReference",
+              "status": "current"
+            },
+            "attachments": [
+              {
+                "mediaType": "text/markdown",
+                "size": 912,
+                "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+              }
+            ]
+          }
+        ],
+        "producer": {
+          "agent": {
+            "id": "discharge-agent",
+            "version": "3"
+          },
+          "model": {
+            "id": "example-model",
+            "version": "2026-01"
+          }
+        },
+        "producedAt": "2026-01-01T16:05:00Z"
+      }
+    },
+    {
+      "name": "inputWithoutSnapshotDigest",
+      "turn": {
+        "version": "0.2.0",
+        "input": [
+          {
+            "bytesDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ],
+        "output": [
+          {
+            "type": "DocumentReference",
+            "content": {
+              "resourceType": "DocumentReference",
+              "status": "current"
+            },
+            "attachments": [
+              {
+                "mediaType": "text/markdown",
+                "size": 912,
+                "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+              }
+            ]
+          }
+        ],
+        "producer": {
+          "agent": {
+            "id": "discharge-agent",
+            "version": "3"
+          },
+          "model": {
+            "id": "example-model",
+            "version": "2026-01"
+          }
+        },
+        "producedAt": "2026-01-01T16:05:00Z"
+      }
+    },
+    {
+      "name": "uppercaseDigest",
+      "turn": {
+        "version": "0.2.0",
+        "input": [
+          {
+            "snapshotDigest": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+          }
+        ],
+        "output": [
+          {
+            "type": "DocumentReference",
+            "content": {
+              "resourceType": "DocumentReference",
+              "status": "current"
+            },
+            "attachments": [
+              {
+                "mediaType": "text/markdown",
+                "size": 912,
+                "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+              }
+            ]
+          }
+        ],
+        "producer": {
+          "agent": {
+            "id": "discharge-agent",
+            "version": "3"
+          },
+          "model": {
+            "id": "example-model",
+            "version": "2026-01"
+          }
+        },
+        "producedAt": "2026-01-01T16:05:00Z"
+      }
+    },
+    {
+      "name": "attachmentReadTwice",
+      "turn": {
+        "version": "0.2.0",
+        "input": [
+          {
+            "snapshotDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "attachments": [
+              "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            ]
+          }
+        ],
+        "output": [
+          {
+            "type": "DocumentReference",
+            "content": {
+              "resourceType": "DocumentReference",
+              "status": "current"
+            },
+            "attachments": [
+              {
+                "mediaType": "text/markdown",
+                "size": 912,
+                "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+              }
+            ]
+          }
+        ],
+        "producer": {
+          "agent": {
+            "id": "discharge-agent",
+            "version": "3"
+          },
+          "model": {
+            "id": "example-model",
+            "version": "2026-01"
+          }
+        },
+        "producedAt": "2026-01-01T16:05:00Z"
+      }
+    },
+    {
+      "name": "outputWithReference",
+      "turn": {
+        "version": "0.2.0",
+        "input": [
+          {
+            "snapshotDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bytesDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "attachments": [
+              "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            ]
+          }
+        ],
+        "output": [
+          {
+            "type": "DocumentReference",
+            "content": {
+              "resourceType": "DocumentReference",
+              "status": "current"
+            },
+            "attachments": [
+              {
+                "mediaType": "text/markdown",
+                "size": 912,
+                "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+              }
+            ],
+            "reference": "DocumentReference/1"
+          }
+        ],
+        "producer": {
+          "agent": {
+            "id": "discharge-agent",
+            "version": "3"
+          },
+          "model": {
+            "id": "example-model",
+            "version": "2026-01"
+          }
+        },
+        "producedAt": "2026-01-01T16:05:00Z"
+      }
+    },
+    {
+      "name": "outputWithVersion",
+      "turn": {
+        "version": "0.2.0",
+        "input": [
+          {
+            "snapshotDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bytesDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "attachments": [
+              "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            ]
+          }
+        ],
+        "output": [
+          {
+            "type": "DocumentReference",
+            "content": {
+              "resourceType": "DocumentReference",
+              "status": "current"
+            },
+            "attachments": [
+              {
+                "mediaType": "text/markdown",
+                "size": 912,
+                "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+              }
+            ],
+            "version": "1"
+          }
+        ],
+        "producer": {
+          "agent": {
+            "id": "discharge-agent",
+            "version": "3"
+          },
+          "model": {
+            "id": "example-model",
+            "version": "2026-01"
+          }
+        },
+        "producedAt": "2026-01-01T16:05:00Z"
+      }
+    },
+    {
+      "name": "outputWithAvailableAt",
+      "turn": {
+        "version": "0.2.0",
+        "input": [
+          {
+            "snapshotDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bytesDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "attachments": [
+              "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            ]
+          }
+        ],
+        "output": [
+          {
+            "type": "DocumentReference",
+            "content": {
+              "resourceType": "DocumentReference",
+              "status": "current"
+            },
+            "attachments": [
+              {
+                "mediaType": "text/markdown",
+                "size": 912,
+                "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+              }
+            ],
+            "availableAt": "2026-01-01T16:05:00Z"
+          }
+        ],
+        "producer": {
+          "agent": {
+            "id": "discharge-agent",
+            "version": "3"
+          },
+          "model": {
+            "id": "example-model",
+            "version": "2026-01"
+          }
+        },
+        "producedAt": "2026-01-01T16:05:00Z"
+      }
+    },
+    {
+      "name": "outputAttachmentWithoutDigest",
+      "turn": {
+        "version": "0.2.0",
+        "input": [
+          {
+            "snapshotDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bytesDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "attachments": [
+              "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+            ]
+          }
+        ],
+        "output": [
+          {
+            "attachments": [
+              {
+                "mediaType": "text/markdown",
+                "size": 912
+              }
+            ]
+          }
+        ],
+        "producer": {
+          "agent": {
+            "id": "discharge-agent",
+            "version": "3"
+          },
+          "model": {
+            "id": "example-model",
+            "version": "2026-01"
+          }
+        },
+        "producedAt": "2026-01-01T16:05:00Z"
+      }
+    }
+  ]
+}

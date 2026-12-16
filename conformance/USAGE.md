@@ -24,3 +24,17 @@ not exercise transport, receipts, or live FHIR servers.
   fields and values.
 * `refusalCorrectness` is the fraction of cases that return a snapshot when
   the history answers the request and the exact refusal when it does not.
+
+## Turn cases
+
+`conformance/turns.json` is separate from the replay cases. Each `valid` entry
+holds a Turn as the original JSON text and the digest of that text: SHA-256
+of its `csp-jcs-v1` form. Hash the text as written, because a parser that
+turns `2.00` into `2` changes the digest. Each `invalid` entry holds a Turn
+that the Turn schema rejects. `conformance/second/turn.py` computes the
+digests without the `csp` package.
+
+The Turn cases are not a [dataset](../docs/dataset.md). A sample is a request
+over a history with an expected output; a Turn case has neither a request nor
+a history, the invalid cases are Turns that must be rejected, and the digest
+is defined over the text as written, which a JSON Lines reader does not keep.
