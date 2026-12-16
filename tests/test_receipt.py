@@ -5,14 +5,28 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
+from csp import Source, query
 from csp.receipt import build_receipt, canonicalize
 
 ROOT = Path(__file__).resolve().parents[1]
-LAB_CASES = json.loads((ROOT / "examples/lab.json").read_text(encoding="utf-8"))
+LAB = Source(ROOT / "examples/lab")
+# A dataset stores no snapshot: each sample is replayed, and pins the digest to expect.
+LAB_CASES = {
+    sample["id"]: {
+        "snapshot": query(sample["request"], LAB)[0],
+        "snapshotDigest": sample["snapshotDigest"],
+    }
+    for sample in LAB.samples
+}
 
 
 def receipt_metadata(case):
-    return {key: case["receipt"][key] for key in ("policy", "projection", "coverage", "delivery")}
+    return {
+        "policy": {"historical": "1", "current": "1"},
+        "projection": {"id": "lab", "version": "1"},
+        "coverage": {"source": "synthetic-record", "channel": "lab", "cut": LAB.cut},
+        "delivery": {"mediaType": "application/json", "stage": "response-body", "truncated": False},
+    }
 
 
 @pytest.mark.parametrize("case", LAB_CASES.values(), ids=LAB_CASES.keys())
@@ -24,7 +38,11 @@ def test_receipt_matches_lab_vector_and_schema(case):
         receipt
     )
 
-    assert receipt == case["receipt"]
+    assert receipt["snapshotDigest"] == case["snapshotDigest"]
+    assert receipt["bytesDigest"] == sha256(snapshot_json).hexdigest()
+    assert [item["reference"] for item in receipt["items"]] == [
+        item["reference"] for item in case["snapshot"]["items"]
+    ]
 
 
 def test_snapshot_digest_ignores_key_order_and_whitespace():

@@ -1,10 +1,10 @@
-import json
 from copy import deepcopy
 from pathlib import Path
 
 import httpx
 import pytest
 
+from conformance.runner import CASES, load_corpus
 from csp import HistoryUnavailable, query
 from csp.fhir import Records, Server
 
@@ -18,7 +18,7 @@ COVERAGE = {"source": SOURCE, "cut": CUT, "subject": "Patient/example"}
 
 
 def resources(name):
-    corpus = json.loads((ROOT / f"conformance/cases/{name}.json").read_text(encoding="utf-8"))
+    corpus = load_corpus(CASES / name)
     return {
         (item["reference"], item["version"]): deepcopy(item["content"])
         for item in corpus["history"]

@@ -5,15 +5,21 @@ import anyio
 import httpx2
 import pytest
 
+from conformance.runner import CASES, load_corpus
 from csp import query
 from csp.fhir import Records
 from csp.mcp import TOOL_NAME, create_http_app, create_mcp_server
 from tests.mcp_client import RESOURCE_SERVER_URL, call_tool, list_tools, token
 
 ROOT = Path(__file__).resolve().parents[1]
-LAB = json.loads((ROOT / "conformance/cases/lab.json").read_text(encoding="utf-8"))
+LAB = load_corpus(CASES / "lab")
 REQUEST = {
-    **LAB["request"],
+    "subject": "Patient/example",
+    "purposeOfUse": {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason",
+        "code": "TREAT",
+    },
+    "projection": {"id": "lab", "version": "1"},
     "asOf": "2026-01-01T11:00:00Z",
     "types": ["ServiceRequest", "Observation", "DiagnosticReport"],
 }

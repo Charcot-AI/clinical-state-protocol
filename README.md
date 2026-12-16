@@ -33,23 +33,13 @@ From the repository root, run the following with [uv](https://docs.astral.sh/uv/
 ~~~sh
 uv sync
 PYTHONPATH=src uv run python - <<'PY'
-import json
-from pathlib import Path
+import csp
 
-from csp import query
+lab = csp.Source("examples/lab")
 
-lab = json.loads(Path("examples/lab.json").read_text())
-released = lab["atRelease"]
-
-
-class Chart:
-    def history(self, request):
-        return released["snapshot"]["items"], {"coverage": released["receipt"]["coverage"]}
-
-
-for name in ("beforeRelease", "atRelease"):
-    request = lab[name]["request"]
-    snapshot, receipt = query(request, Chart())
+for sample in lab.samples:
+    request = sample["request"]
+    snapshot, receipt = csp.query(request, lab)
     print(request["asOf"], ", ".join(item["reference"] for item in snapshot["items"]))
     print("  receipt:", ", ".join(
         f'{item["reference"]}/_history/{item["version"]}' for item in receipt["items"]

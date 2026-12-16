@@ -35,6 +35,11 @@ def instant(value):
     return datetime.fromisoformat(value[:-1] + "+00:00" if value[-1] in "Zz" else value)
 
 
+def current_instant():
+    """Return the current instant, in the form the protocol writes."""
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
 def _window(value):
     start, end = instant(value["start"]), instant(value["end"])
     if start >= end:
@@ -103,8 +108,7 @@ def at_cutoff(request, now=None):
         raise ValueError("Unknown request member")
     if request.get("version", VERSION) != VERSION:
         raise ValueError("Unsupported protocol version")
-    now = now or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    return {"asOf": now, **request}
+    return {"asOf": now or current_instant(), **request}
 
 
 def select(request, versions, coverage):
