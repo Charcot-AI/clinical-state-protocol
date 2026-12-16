@@ -2,7 +2,6 @@ import json
 from base64 import b64encode
 from copy import deepcopy
 from hashlib import sha256
-from pathlib import Path
 
 import httpx
 import pytest
@@ -11,7 +10,6 @@ from conformance.runner import CASES, load_corpus
 from csp import HistoryUnavailable, NotFound, query, read
 from csp.fhir import Records, Server, to_item
 
-ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://fhir.example.test/fhir"
 SOURCE = "Synthetic FHIR Server"
 CUT = "2026-01-04T00:00:00Z"

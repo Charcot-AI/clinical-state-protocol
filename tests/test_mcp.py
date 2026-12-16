@@ -1,7 +1,6 @@
 import json
 from base64 import b64decode, b64encode
 from hashlib import sha256
-from pathlib import Path
 
 import anyio
 import httpx2
@@ -13,7 +12,6 @@ from csp.fhir import Records
 from csp.mcp import READ_TOOL_NAME, TOOL_NAME, create_http_app, create_mcp_server
 from tests.mcp_client import RESOURCE_SERVER_URL, call_tool, list_tools, token
 
-ROOT = Path(__file__).resolve().parents[1]
 LAB = load_corpus(CASES / "lab")
 REQUEST = {
     "subject": "Patient/example",

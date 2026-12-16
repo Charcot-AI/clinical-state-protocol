@@ -1,18 +1,15 @@
 import json
-from pathlib import Path
 
 import pytest
-from jsonschema import Draft202012Validator
 
 import csp
+from conformance.runner import ROOT, validator
 from conformance.second.turn import turn_digest as second_digest
 from csp.fhir import label, to_provenance
 from csp.receipt import turn_digest
 
-ROOT = Path(__file__).resolve().parents[1]
 CASES = json.loads((ROOT / "conformance/turns.json").read_text(encoding="utf-8"))
-SCHEMA = json.loads((ROOT / "schemas/turn.schema.json").read_text(encoding="utf-8"))
-VALIDATOR = Draft202012Validator(SCHEMA, format_checker=Draft202012Validator.FORMAT_CHECKER)
+VALIDATOR = validator("turn")
 DIGESTS = {name: letter * 64 for name, letter in (("snapshot", "a"), ("bytes", "b"), ("file", "c"))}
 RECEIPT = {
     "version": "0.2.0",
@@ -28,10 +25,6 @@ NOW = "2026-01-01T16:05:00Z"
 
 def by_name(cases):
     return pytest.mark.parametrize("case", cases, ids=[case["name"] for case in cases])
-
-
-def test_schema_is_valid():
-    Draft202012Validator.check_schema(SCHEMA)
 
 
 @by_name(CASES["valid"])
