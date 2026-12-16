@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased
+
 ## 0.2.0
 
 - Six integration examples in `examples/`, each run with `uv run examples/<file>.py`.
