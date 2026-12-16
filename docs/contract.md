@@ -23,8 +23,7 @@ No field is required: `{}` asks for everything the caller can read now. The Requ
 | `types` | No | Nonempty list of unique, nonempty item types. An item without a `type` does not match. |
 | `validTime` | No | Window over the time the items apply to. An item without a `validTime` does not match. |
 | `validTime.start`, `validTime.end` | Yes | Date-times for the inclusive start and exclusive end. |
-| `purposeOfUse` | No | Reason for access. The source decides whether to require it. |
-| `purposeOfUse.system`, `purposeOfUse.code` | Yes | Coding system URI and nonempty purpose code. |
+| `purpose` | No | Reason for access, a nonempty string. The core does not read it; the source compares it as an exact string and decides whether to require it. |
 | `projection` | No | View of the items to return. The source decides whether to require it. |
 | `projection.id`, `projection.version` | Yes | Nonempty projection identifier and version. |
 
@@ -76,8 +75,7 @@ In Python, `csp.read(request, source, digest, *, now=None)` returns `bytes` or r
 | `items[].reference`, `items[].version` | Yes | Nonempty source reference and version identifier. |
 | `items[].digest` | Yes | SHA-256 of the canonical `content` and `attachments` of the item. |
 | `items[].availability` | No | The literal `"assumed"`, on the record of an item whose `availableAt` the source assumed. The record of a recorded item omits it. |
-| `policy` | No | Versions of the permission rules the source applied. |
-| `policy.historical`, `policy.current` | Yes | Nonempty version strings for the two access checks. |
+| `policy` | No | Permission rules the source applied. An object with at least one member; the source chooses the members, such as `{"rules": "7"}`. |
 | `projection` | No | Projection the source applied. |
 | `projection.id`, `projection.version` | Yes | Nonempty projection identifier and version. |
 | `coverage` | No | The history coverage the source declared. |
@@ -110,7 +108,9 @@ The [FHIR profile](../src/csp/fhir.py) sets `Snapshot.profile` to `http://hl7.or
 
 The profile lifts each [FHIR Attachment](https://hl7.org/fhir/R5/datatypes.html#Attachment) with inline `data` out of `DocumentReference.content[].attachment` and `DiagnosticReport.presentedForm[]`. The item gets one descriptor per file: `mediaType` from `contentType`, or `application/octet-stream` when it is absent, `size` as the number of decoded bytes, and `digest` as their SHA-256. The `content` keeps the rest of the Attachment and drops `data`. An Attachment that only points to a `url` stays in `content` and gets no descriptor. A projection that leaves the element out leaves its files out. The profile's sources serve any file they hold by its digest; the read decides whether the caller gets it.
 
-The profile's sources apply permissions and the requested projection before the core sees an item. Two policies must both allow a resource: the historical one, which lists the resource types each [purpose of use](https://terminology.hl7.org/ValueSet-v3-PurposeOfUse.html) could read at the time of the decision, and the current one, the [SMART scopes](https://hl7.org/fhir/smart-app-launch/scopes-and-launch-context.html) and claims of whoever asks now. A resource with a [security label](https://hl7.org/fhir/R5/security-labels.html) in `meta.security` that the caller's claims do not allow is left out. What is left out leaves no trace: no identifier, no count, and no different refusal.
+The profile's sources apply permissions and the requested projection before the core sees an item. Two policies must both allow a resource: the historical one, which lists the resource types each [purpose of use](https://terminology.hl7.org/ValueSet-v3-PurposeOfUse.html) could read at the time of the decision, and the current one, the [SMART scopes](https://hl7.org/fhir/smart-app-launch/scopes-and-launch-context.html) and claims of whoever asks now. The Receipt `policy` of these sources names the version of each: `historical` and `current`. A resource with a [security label](https://hl7.org/fhir/R5/security-labels.html) in `meta.security` that the caller's claims do not allow is left out. What is left out leaves no trace: no identifier, no count, and no different refusal.
+
+The Request `purpose` is a [FHIR token](https://hl7.org/fhir/R5/search.html#token), the code system URI and the code joined by a vertical bar: `http://terminology.hl7.org/CodeSystem/v3-ActReason|TREAT`. The historical policy (`historical_types_by_purpose`) is keyed by the whole token, and the `purposes` claim lists whole tokens. Both compare the token as an exact, case-sensitive string, so the same code in another system does not match, and a code without its system matches nothing.
 
 A **projection** is a versioned list of the fields to keep after authorization. It does not change what the caller may read. A source that holds projections refuses an `id` or `version` it does not hold, so the Receipt names the rule that was applied.
 
@@ -175,5 +175,5 @@ Each term of the contract has an established name elsewhere.
 | Leakage | Temporal leakage (Kapoor and Narayanan). |
 | Turn | An activity in W3C PROV: `input` is `used`, `output` is `wasGeneratedBy`, `producer` is `wasAssociatedWith`. |
 | Receipt | A receipt as in transparency logs (IETF SCITT). |
-| `purposeOfUse` | HL7 PurposeOfUse. |
+| `purpose` | Purpose of use in access control; in the FHIR profile, a code of HL7 PurposeOfUse. |
 | Oracle | A test oracle. |

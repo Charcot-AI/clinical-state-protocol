@@ -13,7 +13,7 @@
       "patient/Observation.rs"
     ],
     "historicalTypesByPurpose": {
-      "TREAT": [
+      "http://terminology.hl7.org/CodeSystem/v3-ActReason|TREAT": [
         "ImagingStudy",
         "DiagnosticReport",
         "DocumentReference",

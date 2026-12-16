@@ -7,6 +7,8 @@
 - An optional `coverage.jsonl` declares a cut per subject. `csp.json.cut` applies to the other subjects, and a request with no subject is answered up to the earliest cut.
 - A sample may hold a recorded `turn`. The `cohort` conformance cases cover these members.
 - `docs/dataset.md` describes what a reader can do with a dataset instead of a list of uses.
+- The Request carries `purpose`, a nonempty string that the source compares, in place of `purposeOfUse`. The FHIR profile writes it as a token, `system|code`, and keys `historical_types_by_purpose` and the `purposes` claim by the whole token.
+- The Receipt `policy` is an object the source declares, with at least one member and none required. The FHIR sources still declare `historical` and `current`.
 
 ## 0.2.0
 

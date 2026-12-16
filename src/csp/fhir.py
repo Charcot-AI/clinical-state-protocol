@@ -218,7 +218,8 @@ def authorize(resources, request, *, scopes, claims=None, historical_types_by_pu
     """Keep the resources allowed by both the historical policy and the current grant."""
     # The rest is left out silently, so a response never reveals that it exists.
     claims = claims or {}
-    purpose = (request.get("purposeOfUse") or {}).get("code")
+    # A purpose is a FHIR token, `system|code`, compared as an exact string.
+    purpose = request.get("purpose")
     if "purposes" in claims and purpose not in claims["purposes"]:
         return []
     patient = claims.get("patient")

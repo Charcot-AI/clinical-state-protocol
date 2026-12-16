@@ -13,21 +13,8 @@
     },
     "policy": {
       "type": "object",
-      "properties": {
-        "historical": {
-          "type": "string",
-          "minLength": 1
-        },
-        "current": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "required": [
-        "historical",
-        "current"
-      ],
-      "description": "Versions of the permission rules the source applied."
+      "minProperties": 1,
+      "description": "Permission rules the source applied. The source chooses the members."
     },
     "projection": {
       "type": "object",
