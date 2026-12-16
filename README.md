@@ -21,11 +21,13 @@ The Clinical State Protocol (CSP) answers one question: **what could this agent 
 import csp
 
 case = csp.Source()
-case.add("orders/potassium", text="Serum potassium ordered.",
-         available_at="2026-01-01T09:00:00Z")
-case.add("results/potassium", content={"value": 6.1, "unit": "mmol/L"},
-         valid_time="2026-01-01T09:00:00Z",       # when the blood was drawn
-         available_at="2026-01-01T11:00:00Z")     # when the lab released it
+case.add("orders/potassium", text="Serum potassium ordered.", available_at="2026-01-01T09:00:00Z")
+case.add(
+    "results/potassium",
+    content={"value": 6.1, "unit": "mmol/L"},
+    valid_time="2026-01-01T09:00:00Z",  # when the blood was drawn
+    available_at="2026-01-01T11:00:00Z",
+)  # when the lab released it
 
 snapshot, receipt = csp.query({"asOf": "2026-01-01T10:00:00Z"}, case)
 print([item["reference"] for item in snapshot["items"]])
@@ -72,9 +74,11 @@ The same shape describes input and output. An item needs three fields: `referenc
 Frameworks offer three places to put context: the prompt, a state object, and a file system. CSP produces a value for each and leaves the placement to you.
 
 ```python
-index = csp.text(snapshot)          # a short index for the prompt
-files = csp.tree(snapshot, case)    # {"/clinical/README.md": ..., "/clinical/results/potassium.json": ...}
-state = snapshot                    # plain JSON for a state key
+index = csp.text(snapshot)  # a short index for the prompt
+files = csp.tree(
+    snapshot, case
+)  # {"/clinical/README.md": ..., "/clinical/results/potassium.json": ...}
+state = snapshot  # plain JSON for a state key
 ```
 
 `csp.tree` writes under one prefix and touches nothing else, so the clinical context sits beside whatever state and files your application already gives the agent.
@@ -85,9 +89,9 @@ Each example below is one short file that runs with `uv run`:
 | --- | --- |
 | [`quickstart.py`](examples/quickstart.py) | CSP alone, no model |
 | [`openai_compatible.py`](examples/openai_compatible.py) | OpenAI, OpenRouter, Gemini, xAI through one endpoint setting |
-| [`anthropic.py`](examples/anthropic.py) | The Anthropic Messages API |
-| [`langchain.py`](examples/langchain.py) | `query` and `read` as two tools |
-| [`deepagents.py`](examples/deepagents.py) | The file tree in a deep agent's file system |
+| [`anthropic_messages.py`](examples/anthropic_messages.py) | The Anthropic Messages API |
+| [`langchain_tools.py`](examples/langchain_tools.py) | `query` and `read` as two tools |
+| [`deep_agent.py`](examples/deep_agent.py) | The file tree in a deep agent's file system |
 | [`mcp_client.json`](examples/mcp_client.json) | Claude Desktop, Claude Code, and Cursor over MCP |
 
 ## Files are read on demand
@@ -103,8 +107,11 @@ pdf = csp.read(request, source, digest)
 ## Record what the agent produced
 
 ```python
-turn, digest = csp.turn([receipt], [{"type": "note", "content": "Hold potassium supplements."}],
-                        producer={"model": "any-model"})
+turn, digest = csp.turn(
+    [receipt],
+    [{"type": "note", "content": "Hold potassium supplements."}],
+    producer={"model": "any-model"},
+)
 ```
 
 A turn names the receipts the agent was given, the files it read, and the items it produced. It has no `reference` or `version` until you save it.
@@ -120,8 +127,10 @@ The core knows nothing about FHIR. A profile shipped in the same package maps FH
 ```python
 from csp import fhir
 
-source = fhir.Server("https://fhir.example.org/r5", coverage)   # reads version history
-snapshot, receipt = csp.query({"asOf": "2026-01-01T10:00:00Z", "subject": "Patient/example"}, source)
+source = fhir.Server("https://fhir.example.org/r5", coverage)  # reads version history
+snapshot, receipt = csp.query(
+    {"asOf": "2026-01-01T10:00:00Z", "subject": "Patient/example"}, source
+)
 ```
 
 ## Datasets
@@ -156,11 +165,14 @@ uv run pytest
 ## Documentation
 
 - [Contract](docs/contract.md): every field of the request, snapshot, receipt, and turn.
-- [Replay a decision](docs/replay.md): complete histories, pending results, and permissions.
 - [Dataset format](docs/dataset.md): the layout on disk.
 - [Conformance](docs/conformance.md): score your own implementation.
 
 All data in this repository is synthetic.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
