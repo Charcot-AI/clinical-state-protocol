@@ -74,7 +74,9 @@ def test_add_uses_the_clock_and_hashes_content_into_the_version():
 
     first = source.add("notes/admission", text="Chest pain.")
     same = source.add("notes/admission", text="Chest pain.")
-    edited = source.add("notes/admission", text="Chest pain, now resolved.")
+    edited = source.add(
+        "notes/admission", text="Chest pain, now resolved.", available_at="2026-01-01T12:00:01Z"
+    )
 
     assert first["availableAt"] == NOON
     assert same == first
@@ -100,6 +102,46 @@ def test_cut_refuses_a_later_cutoff():
 
     with pytest.raises(csp.HistoryUnavailable):
         csp.query({"asOf": "2026-01-01T12:00:01Z"}, source)
+
+
+def test_second_version_at_the_same_instant_is_refused_and_later_queries_still_answer():
+    source = csp.Source()
+    source.add("results/potassium", text="5.1", available_at=NOON)
+
+    with pytest.raises(ValueError, match="availableAt"):
+        # The same instant written with another offset.
+        source.add("results/potassium", text="6.1", available_at="2026-01-01T13:00:00+01:00")
+
+    assert [item["content"] for item in csp.query({"asOf": NOON}, source)[0]["items"]] == ["5.1"]
+    assert len(source.items) == 1
+
+
+def test_dataset_whose_history_does_not_establish_order_opens_and_refuses_queries(tmp_path):
+    source = csp.Source()
+    source.cut = NOON
+    for version in ("1", "2"):
+        source.items.append({"reference": "notes/visit", "version": version, "availableAt": NOON})
+    source.save(tmp_path / "dataset")
+
+    with pytest.raises(csp.HistoryUnavailable):
+        csp.query({"asOf": NOON}, csp.Source(tmp_path / "dataset"))
+
+
+def test_withdrawn_version_hides_the_item_from_its_instant_on(tmp_path):
+    source = csp.Source()
+    source.cut = "2026-01-02T00:00:00Z"
+    source.add("notes/visit", text="Seen.", available_at="2026-01-01T09:00:00Z")
+    withdrawal = source.add("notes/visit", withdrawn=True, available_at=NOON)
+    source.save(tmp_path / "dataset")
+
+    assert withdrawal == present(
+        {"reference": "notes/visit", "availableAt": NOON, "withdrawn": True}
+    ) | {"version": withdrawal["version"]}
+    for held in (source, csp.Source(tmp_path / "dataset")):
+        before, _ = csp.query({"asOf": "2026-01-01T11:59:59Z"}, held)
+        after, _ = csp.query({"asOf": NOON}, held)
+        assert [item["content"] for item in before["items"]] == ["Seen."]
+        assert after["items"] == []
 
 
 def test_text_and_content_together_are_refused():

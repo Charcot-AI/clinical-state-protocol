@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `csp.Source.add` takes `withdrawn=True` to add a version that withdraws the item.
+- `csp.Source.add` raises `ValueError` for a version whose `availableAt` is the instant of another version of the same reference, so the history keeps its order and later queries are answered.
+
 ## 0.2.1
 
 - The README uses full addresses for its logo and links, so they work on the PyPI page. The protocol version stays `0.2.0`.

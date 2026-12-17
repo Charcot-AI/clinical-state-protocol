@@ -81,7 +81,7 @@ A sample accepts extra fields, such as an `id`. An episode with several steps is
 
 ## The reference source opens and writes this layout
 
-The in-memory source and the dataset are the same thing. Only `reference` is required by `add`. Without `available_at` the version is available from the instant it is added, and without `version` the version is the hash of the whole item, so a corrected time or a return to earlier content is a new version.
+The in-memory source and the dataset are the same thing. Only `reference` is required by `add`. Without `available_at` the version is available from the instant it is added, and without `version` the version is the hash of the whole item, so a corrected time or a return to earlier content is a new version. `withdrawn=True` adds a version that withdraws the item. `add` raises `ValueError` for a version whose `availableAt` is the instant of another version of the same reference.
 
 ~~~python
 import csp

@@ -32,11 +32,19 @@ def _write_lines(path, values):
     path.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
 
 
+def _instant(item):
+    # An item appended without a usable instant is left for the query to refuse.
+    try:
+        return instant(item.get("availableAt"))
+    except ValueError:
+        return None
+
+
 class Source:
     """A history held in memory: item versions, their files, and optional samples."""
 
     def __init__(self, path=None, *, clock=current_instant):
-        # A plain list: a version built elsewhere, such as a withdrawal, is appended to it.
+        # A plain list: a version built elsewhere, such as a profile's item, is appended to it.
         self.items = []
         self.samples = []
         self.profile = None
@@ -123,6 +131,7 @@ class Source:
         available_at=None,
         availability=None,
         version=None,
+        withdrawn=None,
     ):
         """Add one item version and return it; only `reference` is required."""
         if text is not None and content is not None:
@@ -137,25 +146,32 @@ class Source:
             "availableAt": available_at or self._clock(),
             "availability": availability,
             "content": content if text is None else text,
+            "withdrawn": True if withdrawn else None,
         }
-        instant(item["availableAt"])
+        available = instant(item["availableAt"])
         if availability is not None and availability not in _AVAILABILITY:
             raise ValueError("Unknown availability")
+        data = None
         if file is not None:
             data = Path(file).read_bytes()
             digest = sha256(data).hexdigest()
             media_type = MEDIA_TYPES.guess_type(str(file))[0] or "application/octet-stream"
             item["attachments"] = [{"mediaType": media_type, "size": len(data), "digest": digest}]
-            self._files[digest] = data
         # A copy, so a caller that edits what it passed does not rewrite the version.
         item = deepcopy(present(item))
         # Without a declared version, the whole item names it: a correction of a time or
         # a return to earlier content is a new version, and the same item twice is one.
         whole = json.dumps(item, sort_keys=True).encode("utf-8")
         item["version"] = version or sha256(whole).hexdigest()
-        for held in self.items:
-            if (held["reference"], held["version"]) == (reference, item["version"]):
-                return held
+        versions = [held for held in self.items if held.get("reference") == reference]
+        same = next((held for held in versions if held.get("version") == item["version"]), None)
+        # Two versions of one reference at one instant would leave every later query unanswered.
+        if same is None and any(_instant(held) == available for held in versions):
+            raise ValueError("Another version of this reference has the same availableAt")
+        if data is not None:
+            self._files[digest] = data
+        if same is not None:
+            return same
         self.items.append(item)
         return item
 
