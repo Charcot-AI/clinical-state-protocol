@@ -39,6 +39,8 @@ uv run ruff format --check .
 uv run pytest
 ```
 
+CI runs these on Python 3.10 to 3.14 with the `examples` group installed, and runs `tests/test_fhir_integration.py` against a disposable HAPI FHIR R5 server.
+
 Add a line under `Unreleased` in [CHANGELOG.md](CHANGELOG.md) when the change is visible to users.
 
 By contributing, you agree that your work is licensed under [Apache-2.0](LICENSE) and that you follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
