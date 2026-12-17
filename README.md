@@ -121,7 +121,7 @@ Keep the `asOf` you used in the state your framework checkpoints. A replay then 
 
 A reference is any nonempty string the source chooses, and CSP compares it as an exact string. The same reference always means a new version of the same record, so give each record its own: `results/<order id>` rather than one `results/potassium` reused across days. Keep patient identifiers out of it, because references appear in receipts and in file paths.
 
-A source keeps earlier answers reproducible by following two rules. It never gives a version an `availableAt` earlier than a cutoff it has already answered, and it never gives two versions of one reference the same `availableAt`.
+A source keeps earlier answers reproducible by following two rules. It never gives a version an `availableAt` earlier than a cutoff it has already answered, and it never gives two versions of one reference the same `availableAt`. `csp.Source.add` refuses a version that would break the second rule.
 
 ## Files are read on demand
 
