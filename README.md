@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/charcot-horizontal-white.svg">
-    <img src="docs/assets/charcot-horizontal-violet.svg" width="280" alt="Charcot">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Charcot-AI/clinical-state-protocol/main/docs/assets/charcot-horizontal-white.svg">
+    <img src="https://raw.githubusercontent.com/Charcot-AI/clinical-state-protocol/main/docs/assets/charcot-horizontal-violet.svg" width="280" alt="Charcot">
   </picture>
 </p>
 
@@ -87,12 +87,12 @@ Each example below is one short file that runs with `uv run`:
 
 | Example | Shows |
 | --- | --- |
-| [`quickstart.py`](examples/quickstart.py) | CSP alone, no model |
-| [`openai_compatible.py`](examples/openai_compatible.py) | OpenAI, OpenRouter, Gemini, xAI through one endpoint setting |
-| [`anthropic_messages.py`](examples/anthropic_messages.py) | The Anthropic Messages API |
-| [`langchain_tools.py`](examples/langchain_tools.py) | `query` and `read` as two tools |
-| [`deep_agent.py`](examples/deep_agent.py) | The file tree in a deep agent's file system |
-| [`mcp_client.json`](examples/mcp_client.json) | Claude Desktop, Claude Code, and Cursor over MCP |
+| [`quickstart.py`](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/examples/quickstart.py) | CSP alone, no model |
+| [`openai_compatible.py`](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/examples/openai_compatible.py) | OpenAI, OpenRouter, Gemini, xAI through one endpoint setting |
+| [`anthropic_messages.py`](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/examples/anthropic_messages.py) | The Anthropic Messages API |
+| [`langchain_tools.py`](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/examples/langchain_tools.py) | `query` and `read` as two tools |
+| [`deep_agent.py`](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/examples/deep_agent.py) | The file tree in a deep agent's file system |
+| [`mcp_client.json`](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/examples/mcp_client.json) | Claude Desktop, Claude Code, and Cursor over MCP |
 
 ## Files are read on demand
 
@@ -142,7 +142,7 @@ case.save("dataset/")
 case = csp.Source("dataset/")
 ```
 
-A sample stores the request and CSP computes its snapshot, so a sample cannot contain a record from after its own `asOf`. A reader can rerun the request, compare an output with the expected one or with a recorded Turn, and walk the items in order. See the [dataset format](docs/dataset.md).
+A sample stores the request and CSP computes its snapshot, so a sample cannot contain a record from after its own `asOf`. A reader can rerun the request, compare an output with the expected one or with a recorded Turn, and walk the items in order. See the [dataset format](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/docs/dataset.md).
 
 ## How CSP fits with what you already use
 
@@ -164,16 +164,16 @@ uv run pytest
 
 ## Documentation
 
-- [Contract](docs/contract.md): every field of the request, snapshot, receipt, and turn.
-- [Dataset format](docs/dataset.md): the layout on disk.
-- [Conformance](docs/conformance.md): score your own implementation.
+- [Contract](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/docs/contract.md): every field of the request, snapshot, receipt, and turn.
+- [Dataset format](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/docs/dataset.md): the layout on disk.
+- [Conformance](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/docs/conformance.md): score your own implementation.
 
 All data in this repository is synthetic.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
+See [CONTRIBUTING.md](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/CONTRIBUTING.md). Report vulnerabilities as described in [SECURITY.md](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/SECURITY.md).
 
 ## License
 
-[Apache-2.0](LICENSE). CSP is developed by [Charcot](https://charcot.ai).
+[Apache-2.0](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/LICENSE). CSP is developed by [Charcot](https://charcot.ai).

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- The README uses full addresses for its logo and links, so they work on the PyPI page. The protocol version stays `0.2.0`.
+
 ## 0.2.0
 
 - A dataset item may carry `availability`, `recorded` or `assumed`. `csp.json.availability` is optional: `assumed` marks the items that do not carry the member, and `recorded` is the same as no default. The Snapshot shows the member and the Receipt marks each assumed item.
