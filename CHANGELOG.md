@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Two examples, `updates.py` and `langgraph_checkpoint.py`, and a README section on reading a result that arrives while the agent runs. The protocol version stays `0.2.0`.
+
 ## 0.2.1
 
 - The README uses full addresses for its logo and links, so they work on the PyPI page. The protocol version stays `0.2.0`.
