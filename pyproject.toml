@@ -49,6 +49,7 @@ examples = [
     "deepagents>=0.4; python_version >= '3.11'",
     "langchain>=1.0",
     "langchain-openai>=1.0",
+    "langgraph>=1.0",
     "openai>=2.0",
 ]
 
