@@ -23,6 +23,21 @@ class Listed:
         return self._versions, {"coverage": {"cut": self._cut}}
 
 
+def test_purpose_and_policy_pass_through_the_core_unread():
+    class Ruled(Listed):
+        def history(self, request):
+            self.asked = request["purpose"]
+            return self._versions, {"coverage": {"cut": self._cut}, "policy": {"rules": "7"}}
+
+    source = Ruled([PAGE])
+
+    snapshot, receipt = query({"asOf": "2025-12-01T00:00:00Z", "purpose": "billing"}, source)
+
+    assert source.asked == "billing"
+    assert snapshot["items"] == [PAGE]
+    assert receipt["policy"] == {"rules": "7"}
+
+
 def test_package_imports_without_any_dependency():
     # -S hides installed packages, so only the standard library is available.
     code = f"import sys; sys.path.insert(0, {str(SRC)!r}); import csp; print(csp.query.__name__)"
@@ -89,8 +104,22 @@ def test_source_without_a_coverage_cut_is_refused():
 
 @pytest.mark.parametrize(
     "request_data",
-    [{"type": ["page"]}, {"version": "0.1.0"}, {"asOf": "2025-12-01"}],
-    ids=["misspelled-filter", "other-version", "cutoff-without-time"],
+    [
+        {"type": ["page"]},
+        {"version": "0.1.0"},
+        {"asOf": "2025-12-01"},
+        {"purposeOfUse": {"system": "https://example.test/purposes", "code": "billing"}},
+        {"purpose": {"system": "https://example.test/purposes", "code": "billing"}},
+        {"purpose": ""},
+    ],
+    ids=[
+        "misspelled-filter",
+        "other-version",
+        "cutoff-without-time",
+        "former-purpose-member",
+        "purpose-as-an-object",
+        "empty-purpose",
+    ],
 )
 def test_invalid_request_is_an_error_and_not_a_refusal(request_data):
     with pytest.raises(ValueError) as error:

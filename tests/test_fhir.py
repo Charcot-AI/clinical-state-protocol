@@ -13,8 +13,8 @@ from csp.fhir import Records, Server, to_item
 BASE = "https://fhir.example.test/fhir"
 SOURCE = "Synthetic FHIR Server"
 CUT = "2026-01-04T00:00:00Z"
-PURPOSE = {"system": "http://terminology.hl7.org/CodeSystem/v3-ActReason", "code": "TREAT"}
-REQUEST = {"asOf": "2026-01-03T10:00:00Z", "subject": "Patient/example", "purposeOfUse": PURPOSE}
+PURPOSE = "http://terminology.hl7.org/CodeSystem/v3-ActReason|TREAT"
+REQUEST = {"asOf": "2026-01-03T10:00:00Z", "subject": "Patient/example", "purpose": PURPOSE}
 COVERAGE = {"source": SOURCE, "cut": CUT, "subject": "Patient/example"}
 
 
@@ -133,6 +133,38 @@ def test_context_selects_the_document_of_that_encounter(imaging):
     ]
     assert snapshot["profile"] == "http://hl7.org/fhir/R5"
     assert receipt["coverage"] == COVERAGE
+
+
+@pytest.mark.parametrize(
+    ("purpose", "expected"),
+    [
+        (PURPOSE, ["ServiceRequest/lab-order", "Observation/lab-result"]),
+        ("http://terminology.hl7.org/CodeSystem/v3-ActReason|HRESCH", ["ServiceRequest/lab-order"]),
+        ("https://example.test/purposes|TREAT", []),
+        ("TREAT", []),
+        (None, []),
+    ],
+    ids=["treatment", "research", "same-code-other-system", "code-without-system", "no-purpose"],
+)
+def test_purpose_token_selects_the_types_the_historical_policy_allows(purpose, expected):
+    lab = resources("lab")
+    source = Records(
+        [lab["ServiceRequest/lab-order", "1"], lab["Observation/lab-result", "1"]],
+        COVERAGE,
+        scopes=["patient/*.rs"],
+        historical_types_by_purpose={
+            PURPOSE: ["ServiceRequest", "Observation"],
+            "http://terminology.hl7.org/CodeSystem/v3-ActReason|HRESCH": ["ServiceRequest"],
+        },
+    )
+    request = {key: value for key, value in REQUEST.items() if key != "purpose"}
+    if purpose is not None:
+        request["purpose"] = purpose
+
+    snapshot, receipt = query(request, source)
+
+    assert references(snapshot) == expected
+    assert receipt["policy"] == {"historical": "1", "current": "1"}
 
 
 def test_unreleased_result_does_not_refuse_a_request_for_other_types(result):

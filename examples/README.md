@@ -1,6 +1,6 @@
 # Examples
 
-Each file shows the same four steps: build a `csp.Source`, ask it with `csp.query`, hand the result to the agent, and record what the agent produced with `csp.turn`. The data is synthetic. The glue with each framework is two or three lines and lives only here; the package has no framework dependency.
+Most files show the same four steps: build a `csp.Source`, ask it with `csp.query`, hand the result to the agent, and record what the agent produced with `csp.turn`. The data is synthetic. The glue with each framework is two or three lines and lives only here; the package has no framework dependency.
 
 | File | What it shows |
 | --- | --- |
@@ -9,6 +9,8 @@ Each file shows the same four steps: build a `csp.Source`, ask it with `csp.quer
 | [`anthropic_messages.py`](anthropic_messages.py) | The same, as Anthropic content blocks. |
 | [`langchain_tools.py`](langchain_tools.py) | `csp.query` and `csp.read` as the two tools of an agent. |
 | [`deep_agent.py`](deep_agent.py) | The Snapshot as files under `/clinical/`, next to the product's own files and state variables. |
+| [`updates.py`](updates.py) | No model: a result arrives during the run, and the query before the next model call returns it. |
+| [`langgraph_checkpoint.py`](langgraph_checkpoint.py) | No model: the cutoff lives in the checkpoint, so a replay reads the same state and a fork reads the newer one. |
 | [`mcp_client.json`](mcp_client.json) | Client configuration for the CSP MCP server. |
 | [`lab/`](lab/) | A dataset on disk, opened with `csp.Source("examples/lab")`. |
 

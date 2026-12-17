@@ -4,6 +4,8 @@ from hashlib import sha256
 import pytest
 
 import csp
+from conformance.runner import ROOT, validator
+from csp.core import present
 from csp.fhir import to_item
 
 NOON = "2026-01-01T12:00:00Z"
@@ -319,18 +321,390 @@ def test_text_with_unicode_line_separators_survives_the_round_trip(tmp_path):
     assert csp.Source(tmp_path / "dataset").items == source.items
 
 
-def test_dataset_missing_declared_lines_is_refused(tmp_path):
+def saved(tmp_path, source):
+    source.save(tmp_path / "dataset")
+    return tmp_path / "dataset"
+
+
+def edit_manifest(directory, **members):
+    path = directory / "csp.json"
+    manifest = json.loads(path.read_text(encoding="utf-8")) | members
+    path.write_text(json.dumps(present(manifest)), encoding="utf-8")
+
+
+def mixed_source():
+    source = csp.Source(clock=lambda: NOON)
+    source.availability = "assumed"
+    source.add("notes/converted", text="Converted.", available_at="2026-01-01T09:00:00Z")
+    source.add(
+        "results/lab", text="5.1", available_at="2026-01-01T10:00:00Z", availability="recorded"
+    )
+    return source
+
+
+def test_item_availability_overrides_the_dataset_default(tmp_path):
+    source = mixed_source()
+    opened = csp.Source(saved(tmp_path, source))
+
+    snapshot, receipt = csp.query({"asOf": NOON}, opened)
+
+    assert [item["availability"] for item in snapshot["items"]] == ["assumed", "recorded"]
+    # The Receipt states only the time that was assumed.
+    assert [entry.get("availability") for entry in receipt["items"]] == ["assumed", None]
+    assert "availability" not in receipt["items"][1]
+    validator("snapshot").validate(snapshot)
+    validator("receipt").validate(receipt)
+    assert csp.query({"asOf": NOON}, source)[0] == snapshot
+
+
+def test_dataset_default_is_not_written_into_the_items(tmp_path):
+    source = mixed_source()
+
+    opened = csp.Source(saved(tmp_path, source))
+
+    assert opened.items == source.items
+    assert opened.availability == "assumed"
+    assert "availability" not in opened.items[0]
+
+
+def test_dataset_without_availability_leaves_items_unmarked(tmp_path):
     source = csp.Source(clock=lambda: NOON)
     source.add("notes/a", text="a")
-    source.save(tmp_path / "dataset")
-    (tmp_path / "dataset/items/items.jsonl").write_text("", encoding="utf-8")
+    directory = saved(tmp_path, source)
+
+    snapshot, receipt = csp.query({"asOf": NOON}, csp.Source(directory))
+
+    assert "availability" not in json.loads((directory / "csp.json").read_text(encoding="utf-8"))
+    assert "availability" not in snapshot["items"][0]
+    assert "availability" not in receipt["items"][0]
+
+
+def test_recorded_default_gives_the_snapshot_of_a_dataset_without_default(tmp_path):
+    source = csp.Source(clock=lambda: NOON)
+    source.add("notes/a", text="a", available_at="2026-01-01T09:00:00Z")
+    source.add("notes/b", text="b", available_at="2026-01-01T10:00:00Z", availability="recorded")
+    directory = saved(tmp_path, source)
+    plain = csp.query({"asOf": NOON}, csp.Source(directory))
+    edit_manifest(directory, availability="recorded")
+
+    opened = csp.Source(directory)
+    snapshot, receipt = csp.query({"asOf": NOON}, opened)
+
+    assert (snapshot, receipt) == plain
+    assert opened.items == source.items
+    # Only the item that states its own mark shows it.
+    assert [item.get("availability") for item in snapshot["items"]] == [None, "recorded"]
+    assert all("availability" not in entry for entry in receipt["items"])
+    opened.save(tmp_path / "again")
+    assert csp.Source(tmp_path / "again").items == source.items
+
+
+@pytest.mark.parametrize("place", ["manifest", "null-manifest", "item"])
+def test_unknown_availability_is_refused(tmp_path, place):
+    source = csp.Source(clock=lambda: NOON)
+    source.add("notes/a", text="a")
+    directory = saved(tmp_path, source)
+    if place == "manifest":
+        edit_manifest(directory, availability="estimated")
+    elif place == "null-manifest":
+        manifest = json.loads((directory / "csp.json").read_text(encoding="utf-8"))
+        text = json.dumps(manifest | {"availability": None})
+        (directory / "csp.json").write_text(text, encoding="utf-8")
+    else:
+        line = json.dumps(source.items[0] | {"availability": "estimated"})
+        (directory / "items/items.jsonl").write_text(line + "\n", encoding="utf-8")
 
     with pytest.raises(ValueError):
-        csp.Source(tmp_path / "dataset")
+        csp.Source(directory)
+    with pytest.raises(ValueError):
+        source.add("notes/b", text="b", availability="estimated")
+
+
+def test_schemas_refuse_an_unknown_availability():
+    item = {"reference": "notes/a", "version": "1", "availableAt": NOON}
+    snapshot = {"version": "0.2.0", "asOf": NOON, "items": [item | {"availability": "estimated"}]}
+    entry = {"reference": "notes/a", "version": "1", "digest": "a" * 64, "availability": "recorded"}
+    receipt = {
+        "version": "0.2.0",
+        "asOf": NOON,
+        "canonicalization": "csp-jcs-v1",
+        "snapshotDigest": "a" * 64,
+        "items": [entry],
+    }
+
+    assert not validator("snapshot").is_valid(snapshot)
+    assert not validator("receipt").is_valid(receipt)
+
+
+TURN = {
+    "input": [{"snapshotDigest": "a" * 64}],
+    "output": [{"type": "note", "content": "Stable."}],
+    "producedAt": NOON,
+}
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{}, {"output": TURN["output"]}, {"turn": TURN}, {"output": TURN["output"], "turn": TURN}],
+    ids=["request", "output", "turn", "output-and-turn"],
+)
+def test_sample_keeps_its_output_and_its_turn(tmp_path, extra):
+    source = csp.Source(clock=lambda: NOON)
+    source.add("notes/a", text="a")
+    source.samples.append({"request": {"asOf": NOON}, "episode": "1", **extra})
+
+    opened = csp.Source(saved(tmp_path, source))
+
+    assert opened.samples == source.samples
+
+
+def test_request_of_a_sample_returns_the_snapshot_its_turn_names():
+    cohort = csp.Source(ROOT / "conformance/cases/cohort")
+    samples = [sample for sample in cohort.samples if "turn" in sample]
+
+    assert samples
+    for sample in samples:
+        validator("turn").validate(sample["turn"])
+        _, receipt = csp.query(sample["request"], cohort)
+        assert [entry["snapshotDigest"] for entry in sample["turn"]["input"]] == [
+            receipt["snapshotDigest"]
+        ]
+
+
+def test_dataset_without_counts_opens(tmp_path):
+    source = source_with_file(tmp_path, clock=lambda: "2026-01-02T00:00:00Z")
+    directory = saved(tmp_path, source)
+    edit_manifest(directory, counts=None)
+
+    assert csp.Source(directory).items == source.items
+
+
+@pytest.mark.parametrize("member", ["items", "attachments", "samples"])
+def test_dataset_that_differs_from_its_counts_is_refused(tmp_path, member):
+    source = source_with_file(tmp_path, clock=lambda: "2026-01-02T00:00:00Z")
+    source.samples.append({"request": {"asOf": NOON}})
+    directory = saved(tmp_path, source)
+    counts = json.loads((directory / "csp.json").read_text(encoding="utf-8"))["counts"]
+    assert counts == {"items": 2, "attachments": 1, "samples": 1}
+    edit_manifest(directory, counts=counts | {member: counts[member] + 1})
+
+    with pytest.raises(ValueError):
+        csp.Source(directory)
+
+
+def test_dataset_with_partial_counts_is_refused(tmp_path):
+    directory = saved(tmp_path, source_with_file(tmp_path, clock=lambda: NOON))
+    edit_manifest(directory, counts={"items": 2})
+
+    with pytest.raises(ValueError):
+        csp.Source(directory)
+
+
+EARLY, CUT, LATE = "2026-01-01T06:00:00Z", NOON, "2026-01-02T00:00:00Z"
+
+
+def cohort(tmp_path):
+    source = csp.Source()
+    source.cut = CUT
+    source.coverage.append({"subject": "patients/a", "cut": LATE})
+    source.add("notes/a", text="a", subject="patients/a", available_at=EARLY)
+    source.add("notes/c", text="c", subject="patients/c", available_at=EARLY)
+    return source, csp.Source(saved(tmp_path, source))
+
+
+@pytest.mark.parametrize("held", ["memory", "disk"])
+@pytest.mark.parametrize(
+    "request_data,answered",
+    [
+        ({"subject": "patients/a", "asOf": LATE}, True),
+        ({"subject": "patients/a", "asOf": "2026-01-02T00:00:01Z"}, False),
+        ({"subject": "patients/c", "asOf": CUT}, True),
+        ({"subject": "patients/c", "asOf": LATE}, False),
+        ({"asOf": CUT}, True),
+        ({"asOf": LATE}, False),
+    ],
+    ids=["listed", "listed-late", "unlisted", "unlisted-late", "all", "all-late"],
+)
+def test_cut_of_the_subject_decides_the_refusal(tmp_path, held, request_data, answered):
+    source = cohort(tmp_path)[held == "disk"]
+
+    if not answered:
+        with pytest.raises(csp.HistoryUnavailable):
+            csp.query(request_data, source)
+        return
+    snapshot, receipt = csp.query(request_data, source)
+    subject = request_data.get("subject")
+    assert {item["subject"] for item in snapshot["items"]} == (
+        {subject} if subject else {"patients/a", "patients/c"}
+    )
+    listed = subject == "patients/a"
+    assert receipt["coverage"] == ({"subject": subject, "cut": LATE} if listed else {"cut": CUT})
+
+
+def test_request_without_subject_stops_at_the_earliest_subject_cut(tmp_path):
+    source, _ = cohort(tmp_path)
+    source.coverage.append({"subject": "patients/b", "cut": EARLY})
+
+    assert csp.query({"asOf": EARLY}, source)[1]["coverage"] == {"cut": EARLY}
+    with pytest.raises(csp.HistoryUnavailable):
+        csp.query({"asOf": CUT}, source)
+
+
+def window(start, end):
+    return {"start": f"2026-01-{start:02}T00:00:00Z", "end": f"2026-01-{end:02}T00:00:00Z"}
+
+
+@pytest.mark.parametrize("held", ["memory", "disk"])
+def test_request_without_subject_is_answered_inside_what_every_line_covers(tmp_path, held):
+    source = csp.Source()
+    source.cut = CUT
+    source.coverage = [
+        {"subject": "patients/a", "cut": LATE, "types": ["note", "result"], "window": window(1, 9)},
+        {"subject": "patients/b", "cut": LATE, "types": ["result", "note", "order"]},
+        {"subject": "patients/c", "cut": LATE, "window": window(3, 12)},
+    ]
+    source.add("notes/a", text="a", type="note", subject="patients/a", available_at=EARLY)
+    if held == "disk":
+        source = csp.Source(saved(tmp_path, source))
+    inside = {"asOf": CUT, "types": ["note"], "validTime": window(3, 9)}
+
+    _, receipt = csp.query(inside, source)
+
+    assert receipt["coverage"] == {
+        "cut": CUT,
+        "types": ["note", "result"],
+        "window": window(3, 9),
+    }
+    validator("receipt").validate(receipt)
+    for beyond in (
+        inside | {"types": ["note", "order"]},
+        inside | {"validTime": window(2, 9)},
+        inside | {"validTime": window(3, 10)},
+        {"asOf": CUT, "types": ["note"]},
+        {"asOf": CUT, "validTime": window(3, 9)},
+    ):
+        with pytest.raises(csp.HistoryUnavailable):
+            csp.query(beyond, source)
+
+
+@pytest.mark.parametrize(
+    "first,second",
+    [
+        ({"types": ["note"]}, {"types": ["result"]}),
+        ({"window": window(1, 3)}, {"window": window(5, 9)}),
+        ({"window": window(1, 3)}, {"window": window(3, 9)}),
+    ],
+    ids=["no-common-type", "windows-apart", "windows-that-touch"],
+)
+def test_request_without_subject_is_refused_when_the_lines_share_nothing(first, second):
+    source = csp.Source()
+    source.cut = CUT
+    source.coverage = [
+        {"subject": "patients/a", "cut": CUT} | first,
+        {"subject": "patients/b", "cut": CUT} | second,
+    ]
+    source.add(
+        "notes/a",
+        text="a",
+        type="note",
+        subject="patients/a",
+        valid_time="2026-01-02T00:00:00Z",
+        available_at=EARLY,
+    )
+    asked = {"asOf": EARLY, "types": ["note"], "validTime": window(1, 3)}
+
+    assert csp.query(asked | {"subject": "patients/a"}, source)[0]["items"]
+    for request_data in (asked, {"asOf": EARLY}, asked | {"types": ["result"]}):
+        with pytest.raises(csp.HistoryUnavailable):
+            csp.query(request_data, source)
+
+
+@pytest.mark.parametrize(
+    "limit",
+    [
+        {"types": []},
+        {"types": "note"},
+        {"types": ["note", "note"]},
+        {"types": ["note", 7]},
+        {"types": [""]},
+        {"window": {"start": EARLY}},
+        {"window": window(1, 3) | {"end": "x"}},
+    ],
+    ids=[
+        "no-type",
+        "types-not-a-list",
+        "type-twice",
+        "type-not-text",
+        "empty-type",
+        "window-without-end",
+        "end-not-a-time",
+    ],
+)
+def test_coverage_line_with_an_unusable_limit_is_refused(tmp_path, limit):
+    source = csp.Source(clock=lambda: NOON)
+    source.coverage = [{"subject": "patients/a", "cut": CUT} | limit]
+
+    with pytest.raises(ValueError):
+        source.save(tmp_path / "dataset")
+
+
+def test_coverage_line_limits_the_types_of_its_subject(tmp_path):
+    source, _ = cohort(tmp_path)
+    source.coverage[0]["types"] = ["note"]
+    request = {"subject": "patients/a", "asOf": CUT}
+
+    assert csp.query(request | {"types": ["note"]}, source)[1]["coverage"]["types"] == ["note"]
+    with pytest.raises(csp.HistoryUnavailable):
+        csp.query(request, source)
+
+
+def test_coverage_is_saved_beside_the_manifest(tmp_path):
+    source, opened = cohort(tmp_path)
+
+    lines = (tmp_path / "dataset/coverage.jsonl").read_text(encoding="utf-8").splitlines()
+    assert [json.loads(line) for line in lines] == source.coverage == opened.coverage
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        [{"subject": "patients/a", "cut": CUT}, {"subject": "patients/a", "cut": LATE}],
+        [{"cut": CUT}],
+        [{"subject": "patients/a"}],
+        [{"subject": "patients/a", "cut": "2026-01-01"}],
+    ],
+    ids=["repeated-subject", "no-subject", "no-cut", "cut-without-time"],
+)
+def test_unusable_coverage_is_refused(tmp_path, lines):
+    source = csp.Source(clock=lambda: NOON)
+    directory = saved(tmp_path, source)
+    text = "".join(json.dumps(line) + "\n" for line in lines)
+    (directory / "coverage.jsonl").write_text(text, encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        csp.Source(directory)
+    source.coverage = lines
+    with pytest.raises(ValueError):
+        source.save(tmp_path / "other")
 
 
 def test_save_refuses_a_directory_that_holds_lines(tmp_path):
     (tmp_path / "dataset/items").mkdir(parents=True)
+
+    with pytest.raises(FileExistsError):
+        csp.Source().save(tmp_path / "dataset")
+
+
+def test_save_refuses_a_directory_that_holds_coverage(tmp_path):
+    (tmp_path / "dataset").mkdir()
+    (tmp_path / "dataset/coverage.jsonl").write_text("", encoding="utf-8")
+
+    with pytest.raises(FileExistsError):
+        csp.Source().save(tmp_path / "dataset")
+
+
+def test_save_refuses_a_directory_that_holds_files(tmp_path):
+    (tmp_path / "dataset/attachments").mkdir(parents=True)
 
     with pytest.raises(FileExistsError):
         csp.Source().save(tmp_path / "dataset")

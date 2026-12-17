@@ -1,13 +1,13 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = [
-#     "clinical-state-protocol",
+#     "clinical-state",
 #     "langchain>=1.0",
 #     "langchain-openai>=1.0",
 # ]
 #
 # [tool.uv.sources]
-# clinical-state-protocol = { path = "..", editable = true }
+# clinical-state = { path = "..", editable = true }
 # ///
 """LangChain: `csp.query` and `csp.read` as the two tools of an agent."""
 

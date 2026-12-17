@@ -41,6 +41,24 @@ def test_request_needs_no_member_but_rejects_an_unknown_one():
     assert not request.is_valid({"type": ["page"]})
 
 
+def test_request_purpose_is_a_nonempty_string():
+    request = validator("request")
+    coding = {"system": "http://terminology.hl7.org/CodeSystem/v3-ActReason", "code": "TREAT"}
+
+    assert request.is_valid({"purpose": "billing"})
+    assert not request.is_valid({"purpose": ""})
+    assert not request.is_valid({"purpose": coding})
+    assert not request.is_valid({"purposeOfUse": coding})
+
+
+def test_receipt_policy_is_any_object_with_a_member():
+    receipt = validator("receipt")
+    declared = query({}, Source(ROOT / "conformance/cases/wiki"), now="2025-12-01T00:00:00Z")[1]
+
+    assert receipt.is_valid(declared | {"policy": {"rules": "7"}})
+    assert not receipt.is_valid(declared | {"policy": {}})
+
+
 def test_item_needs_only_identity_and_availability_and_accepts_extra_members():
     snapshot = validator("snapshot")
     item = {"reference": "files/ward-map", "version": "1", "availableAt": "2025-11-20T12:00:00Z"}
