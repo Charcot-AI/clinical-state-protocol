@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Two examples, `updates.py` and `langgraph_checkpoint.py`, and a README section on reading a result that arrives while the agent runs. The protocol version stays `0.2.0`.
 - `csp.Source.add` takes `withdrawn=True` to add a version that withdraws the item.
 - `csp.Source.add` raises `ValueError` for a version whose `availableAt` is the instant of another version of the same reference, so the history keeps its order and later queries are answered.
 

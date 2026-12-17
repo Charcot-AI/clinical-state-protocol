@@ -92,7 +92,32 @@ Each example below is one short file that runs with `uv run`:
 | [`anthropic_messages.py`](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/examples/anthropic_messages.py) | The Anthropic Messages API |
 | [`langchain_tools.py`](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/examples/langchain_tools.py) | `query` and `read` as two tools |
 | [`deep_agent.py`](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/examples/deep_agent.py) | The file tree in a deep agent's file system |
+| [`updates.py`](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/examples/updates.py) | A result that arrives while the agent runs |
+| [`langgraph_checkpoint.py`](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/examples/langgraph_checkpoint.py) | The cutoff in a LangGraph checkpoint, for replay and fork |
 | [`mcp_client.json`](https://github.com/Charcot-AI/clinical-state-protocol/blob/main/examples/mcp_client.json) | Claude Desktop, Claude Code, and Cursor over MCP |
+
+## A new result is a new version
+
+When a result arrives while the agent runs, the integration that received it adds one more version to the source. A snapshot is a value and does not change after it is returned, so the agent reads the result when you query again at a later `asOf`, before the next model call.
+
+```python
+case.add(
+    "results/potassium",
+    content={"value": 5.9, "unit": "mmol/L"},  # the lab corrects the value
+    available_at="2026-01-01T12:00:00Z",
+)
+
+snapshot, latest = csp.query({"asOf": "2026-01-01T12:00:00Z"}, case)
+changed = latest["items"] != receipt["items"]
+```
+
+The receipt lists each item by reference, version, and digest. Compare those lists to learn whether anything changed: the snapshot digest covers `asOf` and differs on every query.
+
+Keep the `asOf` you used in the state your framework checkpoints. A replay then reads the clinical state the original run read, and a fork with a later `asOf` reads the newer one.
+
+A reference is any nonempty string the source chooses, and CSP compares it as an exact string. The same reference always means a new version of the same record, so give each record its own: `results/<order id>` rather than one `results/potassium` reused across days. Keep patient identifiers out of it, because references appear in receipts and in file paths.
+
+A source keeps earlier answers reproducible by following two rules. It never gives a version an `availableAt` earlier than a cutoff it has already answered, and it never gives two versions of one reference the same `availableAt`. `csp.Source.add` refuses a version that would break the second rule.
 
 ## Files are read on demand
 

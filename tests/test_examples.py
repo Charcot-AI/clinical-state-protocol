@@ -143,3 +143,29 @@ def test_deepagents_state_holds_saas_variables_next_to_the_clinical_files():
     assert clinical == set(example["clinical"])
     assert "/workspace/style.md" in state["files"]
     assert turn["input"] == [{"snapshotDigest": example["receipt"]["snapshotDigest"]}]
+
+
+def test_updates_reads_a_delivered_result_at_the_next_query_and_not_before():
+    example = load("updates")
+    clock, refresh = example["clock"], example["refresh"]
+    first, held, _ = refresh()
+
+    clock["now"] = "2026-01-01T11:00:00Z"
+    example["deliver"](RESULT, "Potassium 6.1 mmol/L")
+    snapshot, receipt, changed = refresh(held)
+    clock["now"] = "2026-01-01T11:00:05Z"
+    later = refresh(receipt)
+
+    assert references(first) == ["orders/potassium"]
+    assert changed and references(snapshot) == ["orders/potassium", RESULT]
+    assert not later[2] and later[1]["snapshotDigest"] != receipt["snapshotDigest"]
+
+
+def test_langgraph_replay_keeps_the_cutoff_and_a_fork_moves_it():
+    pytest.importorskip("langgraph")
+
+    run, replay, fork = load("langgraph_checkpoint")["main"]()
+
+    assert run["seen"] == replay["seen"] == ["orders/potassium"]
+    assert replay["receipt"]["snapshotDigest"] == run["receipt"]["snapshotDigest"]
+    assert fork["seen"] == ["orders/potassium", RESULT]
