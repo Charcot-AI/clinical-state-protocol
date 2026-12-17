@@ -11,28 +11,40 @@ permissions:
 jobs:
   lint-and-test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     env:
-      UV_PYTHON: "3.10"
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # The examples group lets the example agents run; they use a fake model, so no key is needed.
+      - run: uv sync --locked --group examples
+      - run: uv run --group examples ruff check .
+      - run: uv run --group examples ruff format --check .
+      - run: uv run --group examples pytest -rs
+
+  fhir-server:
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.13"
+      HAPI_FHIR_BASE_URL: http://127.0.0.1:8080/fhir
+    services:
+      # A new, empty R5 store for each run; the test waits until it answers.
+      hapi:
+        image: hapiproject/hapi:v9.0.0-1@sha256:08afec00897a5813b165ff2e8b03ca075986493518bd7a279b9f7c0b89de152f
+        env:
+          hapi.fhir.fhir_version: R5
+        ports:
+          - 127.0.0.1:8080:8080
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --locked
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run pytest
-
-  examples:
-    runs-on: ubuntu-latest
-    env:
-      # deepagents needs Python 3.11 or later.
-      UV_PYTHON: "3.12"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: uv sync --locked --group examples
-      # The agents run with a fake model, so no key is needed.
-      - run: uv run --group examples pytest tests/test_examples.py
+      - run: uv run pytest -rs tests/test_fhir_integration.py
