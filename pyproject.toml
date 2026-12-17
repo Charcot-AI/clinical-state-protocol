@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "clinical-state"
-version = "0.2.0"
+version = "0.2.1"
 description = "An open protocol for the clinical state an AI agent could see at a point in time."
 readme = "README.md"
 requires-python = ">=3.10"
