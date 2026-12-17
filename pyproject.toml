@@ -35,7 +35,7 @@ Changelog = "https://github.com/Charcot-AI/clinical-state-protocol/blob/main/CHA
 dev = [
     "clinical-state[fhir-server,mcp]",
     "jsonschema[format]>=4.23,<5",
-    "pytest>=8.3,<9",
+    "pytest>=8.3,<10",
     "ruff>=0.17.7",
 ]
 # What the files in examples/ import; the package itself needs none of it.
