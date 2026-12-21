@@ -5,7 +5,7 @@ labels: []
 body:
   - type: markdown
     attributes:
-      value: Do not include personal or health information. Use synthetic examples.
+      value: Do not include personal or health information.
   - type: textarea
     id: need
     attributes:

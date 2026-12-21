@@ -27,7 +27,7 @@ uvx pre-commit install
 
 - Keep `src/csp/` on the Python standard library. Integrations stay behind optional extras.
 - A change to the contract updates `docs/contract.md`, the schemas, and the conformance cases together.
-- Use synthetic data only. Never include personal or health information.
+- Never include personal or health information.
 - Write short text. Comment only to explain a non-obvious intent.
 - Prefer a few parametrized tests through the public API.
 

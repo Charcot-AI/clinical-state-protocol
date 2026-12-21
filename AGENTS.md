@@ -1,7 +1,7 @@
 # Agents
 
 - Run the checks in [CONTRIBUTING.md](CONTRIBUTING.md#before-you-open-a-pull-request).
-- Use synthetic data only.
+- Never commit personal or health information.
 - Keep `src/csp/` on the Python standard library, with no framework dependency.
 - Change the contract, the schemas, and the conformance cases together.
 

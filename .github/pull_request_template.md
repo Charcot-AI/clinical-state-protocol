@@ -1,3 +1,3 @@
 - [ ] Tests and checks have been run.
 - [ ] Documentation and changelog are updated.
-- [ ] Only synthetic data is included.
+- [ ] No personal or health information is included.
